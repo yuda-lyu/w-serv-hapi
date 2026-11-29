@@ -1,10 +1,10 @@
 {
   "name": "w-serv-hapi",
-  "version": "1.1.57",
+  "version": "1.1.58",
   "main": "dist/w-serv-hapi-server.umd.js",
   "dependencies": {
-    "w-converhp": "^2.1.55",
-    "w-serv-webdata": "^1.1.67",
+    "w-converhp": "^2.1.56",
+    "w-serv-webdata": "^1.1.68",
     "wsemi": "^1.9.85"
   },
   "devDependencies": {
