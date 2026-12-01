@@ -1,14 +1,14 @@
 {
   "name": "w-serv-hapi",
-  "version": "1.1.62",
+  "version": "1.1.63",
   "main": "dist/w-serv-hapi-server.umd.js",
   "dependencies": {
-    "w-converhp": "^2.1.61",
-    "w-serv-webdata": "^1.1.72",
-    "wsemi": "^1.9.90"
+    "w-converhp": "^2.1.62",
+    "w-serv-webdata": "^1.1.73",
+    "wsemi": "^1.9.91"
   },
   "devDependencies": {
-    "w-orm-lowdb": "^1.0.91",
+    "w-orm-lowdb": "^1.0.92",
     "w-package-tools": "^1.1.33"
   },
   "scripts": {
