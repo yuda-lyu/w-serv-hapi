@@ -8,8 +8,29 @@ A wrapper hapi for data control and synchronization between nodejs and browser.
 [![npm download](https://img.shields.io/npm/dm/w-serv-hapi.svg)](https://npmjs.org/package/w-serv-hapi) 
 [![jsdelivr download](https://img.shields.io/jsdelivr/npm/hm/w-serv-hapi.svg)](https://www.jsdelivr.com/package/npm/w-serv-hapi)
 
-## Documentation
-To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-serv-hapi/WServHapiServer.html).
+## 定位
+以Hapi提供前端呼叫後端函數與資料表同步之伺服端及前端套件
+
+## 何時用 / 不適用
+- 適用:
+  - 要直接起一個Hapi伺服器(`WServHapiServer`),讓前端(`WServHapiClient`)像呼叫函數一樣呼叫後端函數(`kpFunExt`)
+  - 要讓前端經 `authorizeExec` 授權操作資料表(`useDbOrm`、`kpOrm`);經 `kpOrm` 之ORM實例寫入 `tableNamesSync` 所列之表時,前端自動收到最新資料(前端須有該表之 `select` 權限)
+- 不適用:
+  - 伺服器不是Hapi或要自備通訊物件:用 `w-serv-webdata`
+  - 只需前後端之函數呼叫與檔案傳輸:用 `w-converhp`
+  - 只需伺服端向前端廣播:用 `w-serv-broadcast`
+  - 資料表寫入之稽核欄位、輸入檢查與多人編輯控制:用 `w-serv-orm`
+  - 由套件代為驗證token:本套件只呼叫使用端注入之驗證函數(見〈Identity verification〉)
+
+## API 一覽
+<!-- wpt:api:start -->
+
+| 名稱 | 參數 | 說明 |
+| --- | --- | --- |
+| WServHapiClient | [opt], [opt.url], [opt.apiName], [opt.useWaitToken], [opt.getToken], [opt.tokenType], [opt.sizeSlice], [opt.timeout], [opt.retryMain], [opt.retryUpload], [opt.retryDownload], [opt.getServerMethods], [opt.recvData], [opt.getRefreshState], [opt.getRefreshTable], [opt.getBeforeUpdateTableTags], [opt.getAfterUpdateTableTags], [opt.logDetail], [opt.funLog], [opt.onTrace], [opt.useShowLog] | Hapi瀏覽器端之資料控制與同步器 |
+| WServHapiServer | [opt], [opt.port], [opt.corsOrigins], [opt.useInert], [opt.pathStaticFiles], [opt.apis], [opt.apiName], [opt.pathUploadTemp], [opt.tokenType], [opt.sizeSlice], [opt.sizeMsg], [opt.delayForSlice], [opt.verifyConn], [opt.getUserIdByToken], [opt.sysFuncsPublic], [opt.useDbOrm], [opt.kpOrm], [opt.operOrm], [opt.authorizeExec], [opt.tableNamesExec], [opt.methodsExec], [opt.tableNamesSync], [opt.kpFunExt], [opt.fpTableTags], [opt.genTag], [opt.logDetail], [opt.funLog], [opt.onTrace], [opt.useShowLog] | Hapi伺服器端之資料控制與同步器 |
+
+<!-- wpt:api:end -->
 
 ## Parts
 `w-serv-hapi` includes 2 parts: 
@@ -33,40 +54,6 @@ To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-
 * When an `error` listener is attached and does not throw, the event is dispatched as before and neither the console nor `funLog` is used. The value handed to your `error` listener is not changed by `w-serv-hapi` (it is the value of the layer below), except the value thrown or rejected by your `getToken` while the frontend waits for a token (`useWaitToken: true`): it is masked before it is emitted (a value without credentials is passed as is, the same object), as `w-serv-webdata` masks the errors of `getToken` once the data synchronization is built.
 * The other console lines (`Server running at: ...`, the number of clients, `waiting token...`, `get token`) are not error output: they are fixed text, the port, the server address and a number of clients, with no value from outside, controlled by `useShowLog` and not by `logDetail` / `funLog`.
 * Output of the layers below that `w-serv-hapi` does not own is not covered (`w-converhp`, `w-serv-broadcast`, `w-sync-webdata` print or emit their own).
-
-## Breaking changes
-Requires `w-serv-webdata ^1.1.20`, `w-converhp ^2.1.12` and `wsemi ^1.9.33`. Diagnostic output and masking now come from the shared module of `wsemi`; no compatibility with the earlier output is kept. What you may notice:
-* **The console output of `w-serv-hapi` when no `error` listener is attached is now a safe summary by default** (server and frontend). It was `console.error('[w-serv-hapi]', value)` with the (credential-masked) value of the event, which could still carry the rejected value of `getUserIdByToken`, the value thrown by `getToken`, user ids and other text you supplied. It is now `console.error('[w-serv-hapi] error', { from, errType, errCode })` without any text (see *Diagnostic output*). Code that reads the error text from this console line (for example log filters matching the message after `[w-serv-hapi]`) must attach an `error` listener, or set `logDetail: true` (masked detail as the second argument) or `funLog` (label, safe, detail). The first argument is now `'[w-serv-hapi] error'` instead of `'[w-serv-hapi]'`; a substring match on `[w-serv-hapi]` still works. `logDetail` and `funLog` therefore now apply to the output of `w-serv-hapi` itself as well, in addition to being forwarded to `w-serv-webdata`.
-* **The mask text of the diagnostic output is `***` instead of `[token]`** (`funLog` detail and `logDetail` output of `w-serv-webdata`). Code that matches the literal `[token]` in logs must be changed. Credentials other than tokens (URL credentials, `password=...`, `Authorization`, `Bearer`) are masked as well, and a token shorter than 4 characters is not masked.
-* **Error values of the data channel are masked** (`w-serv-webdata`): the `error` events of the server, the rejected values of frontend requests and the `{ state: 'error', msg }` returned to the frontend (for example the rejection of `authorizeExec`, `getUserIdByToken`, a `kpFunExt` function or your ORM) are replaced by a masked copy when they contain credentials or a recently seen token; a value without them is passed as is (same object). Fixed messages such as `permission denied` are never changed.
-* **Frontend with `useWaitToken: true`**: the `error` event for a `getToken` that throws or rejects carries a masked copy (same class, the original is unchanged) when the value contains credentials; a value without credentials is the same object as before.
-* New option `onTrace` (server and frontend) is forwarded to `w-serv-webdata` and from there to `w-serv-broadcast`. It is not forwarded to `w-converhp`, whose frontend has an option of the same name for retry and polling events.
-
-## Upgrade Notes
-
-### w-serv-webdata ^1.1.16: system functions, `sysFuncsPublic` (compatible default)
-`w-serv-hapi` forwards the new option `sysFuncsPublic` to `w-serv-webdata` as is (the whole option object is forwarded; nothing is defaulted or validated by `w-serv-hapi`).
-* **Default is unchanged: all three system functions are public.** When `sysFuncsPublic` is not given (undefined or null), a frontend without a token, and frontends built with components published earlier (whose polling carries no token), still bind, synchronize tables and receive pushes exactly as before.
-* **Recommended: set it explicitly** once your frontend uses a component that carries the token (the frontend `getToken` is also called for every polling round and its value is sent in `__sysToken__`). With `sysFuncsPublic: ['[sys:getFuncList]']`, a caller without a valid identity cannot get the table timestamps (`[sys:getTableTags]`) or the broadcasts (`[sys:polling]`), while a caller with a valid token works as usual. A caller without an identity is answered with a fixed `permission denied` message (polling: `[sys:polling] permission denied`), and the reason is reported through the server `error` event (`{ msg: 'permission denied', func }`; polling: `{ msg: '[sys:polling] permission denied', err: 'empty userId' }`). If `getUserIdByToken` throws or rejects, the call is always rejected, even for a function listed in `sysFuncsPublic`: an ordinary call is answered with the rejected value (and the value is reported through the `error` event), while polling is answered with the same fixed message and reported as `{ msg: '[sys:polling] verifyPolling error', err: <the value> }`.
-* A deployment whose `getUserIdByToken` always returns an empty string (for example a single sign-on service whose login page is used before logging in) must keep the default, or list exactly the system functions that the not-logged-in frontend needs and that carry nothing sensitive.
-* A value that is given but invalid (not an array, or an element that is not one of the three system function names) throws synchronously at construction (`invalid opt.sysFuncsPublic`, `invalid opt.sysFuncsPublic[0]`, ...); it never falls back to the default (`null` counts as not given). An empty array is valid and means every system function, including the function list, needs an identity. The array is copied at construction; changing it afterwards has no effect.
-* The gate is independent of `useDbOrm`.
-
-```alias
-let wsrv = new WServHapiServer({
-    //...
-    getUserIdByToken: async (token) => { //fully verify the token, return the user id, or '' when there is no identity
-        return await verifyAndGetUserId(token)
-    },
-    sysFuncsPublic: ['[sys:getFuncList]'], //recommended once the frontend sends the token
-})
-```
-
-### Changing identity needs a new frontend connection
-The identity of the polling is bound to the `clientId` of the frontend connection. If the `getToken` of a connected frontend starts returning the token of **another** user, the polling of that connection is rejected (server `error` reason `clientId belongs to another userId`) and no pushes arrive, until the old binding is released when that `clientId` goes offline (about 10 seconds after its last accepted polling; in our check the polling was accepted again under the new identity after about 9 seconds, and a table change made inside that window was never delivered afterwards). The binding is by user, not by token: another token of the **same** user changes nothing. With the default (all three public), a frontend that started without a token is also bound (to the empty identity), so logging in on the same connection is rejected the same way. With `sysFuncsPublic: ['[sys:getFuncList]']`, a connection that loses its token is rejected by the gate itself (reason `empty userId`) and stays rejected. To change identity (for example log out, then log in as another user), reload the page or stop the frontend (`clearBroadcast` and `clearSync`) and create a new `WServHapiClient`; do not only change what `getToken` returns.
-
-### Dependencies
-`w-serv-webdata` is now required at `^1.1.16` (which requires `w-serv-broadcast` `^1.1.11`).
 
 ## Installation
 
@@ -692,3 +679,91 @@ client()
 // }
 // getAfterUpdateTableTags needToRefresh false
 ```
+
+## 用法
+伺服端與前端寫於同一支ES module,以Node.js執行;資料庫用 `w-orm-lowdb`(須另行安裝),占用本機8080埠,並於工作目錄寫出 `db.json`、`tableTags.json` 與 `uploadTemp` 資料夾.瀏覽器頁面由其他來源載入時,伺服端另須以 `corsOrigins` 放行(預設僅 `http://localhost`).
+
+```alias
+import WOrm from 'w-orm-lowdb/src/WOrmLowdb.mjs'
+import WServHapiServer from 'w-serv-hapi/src/WServHapiServer.mjs'
+import WServHapiClient from 'w-serv-hapi/src/WServHapiClient.mjs'
+
+//資料表之ORM實例
+let tabA = new WOrm({ url: './db.json', db: 'demo', cl: 'tabA' })
+await tabA.save([{ id: 'id-1', name: 'peter' }])
+
+//伺服端
+let kpOrm = { tabA }
+let srv = new WServHapiServer({
+    port: 8080,
+    useInert: false,
+    useShowLog: false,
+    useDbOrm: true, //開啟資料通道
+    kpOrm,
+    operOrm: (userId, tableName, methodName, input) => kpOrm[tableName][methodName](input),
+    authorizeExec: ({ userId, methodName }) => userId === 'user-1' && methodName === 'select', //預設拒絕
+    tableNamesExec: ['tabA'],
+    tableNamesSync: ['tabA'],
+    getUserIdByToken: (token) => (token === 'token-1' ? 'user-1' : ''), //須完整驗證token
+    kpFunExt: { add: (userId, { a, b }) => a + b }, //不經authorizeExec, 須自行把關
+    sysFuncsPublic: ['[sys:getFuncList]'], //無身分者取不到同步表時間戳與廣播
+    //正式部署另須給verifyConn驗證連線之token(未給時全部放行)
+})
+await srv.ready()
+
+//前端(Node.js或瀏覽器)
+let cli = new WServHapiClient({
+    url: 'http://localhost:8080',
+    getToken: () => 'token-1',
+    getServerMethods: async (fapi) => {
+        console.log('add', await fapi.add({ a: 1, b: 2 }))
+        console.log('select', await fapi.tabA.select())
+
+        //停止: 先停前端(clearBroadcast與clearSync), 再停伺服端
+        cli.clearBroadcast()
+        cli.clearSync()
+        await srv.stop()
+
+    },
+})
+
+// => add 3
+// => select [ { id: 'id-1', name: 'peter' } ]
+```
+
+## Breaking changes
+Requires `w-serv-webdata ^1.1.20`, `w-converhp ^2.1.12` and `wsemi ^1.9.33`. Diagnostic output and masking now come from the shared module of `wsemi`; no compatibility with the earlier output is kept. What you may notice:
+* **The console output of `w-serv-hapi` when no `error` listener is attached is now a safe summary by default** (server and frontend). It was `console.error('[w-serv-hapi]', value)` with the (credential-masked) value of the event, which could still carry the rejected value of `getUserIdByToken`, the value thrown by `getToken`, user ids and other text you supplied. It is now `console.error('[w-serv-hapi] error', { from, errType, errCode })` without any text (see *Diagnostic output*). Code that reads the error text from this console line (for example log filters matching the message after `[w-serv-hapi]`) must attach an `error` listener, or set `logDetail: true` (masked detail as the second argument) or `funLog` (label, safe, detail). The first argument is now `'[w-serv-hapi] error'` instead of `'[w-serv-hapi]'`; a substring match on `[w-serv-hapi]` still works. `logDetail` and `funLog` therefore now apply to the output of `w-serv-hapi` itself as well, in addition to being forwarded to `w-serv-webdata`.
+* **The mask text of the diagnostic output is `***` instead of `[token]`** (`funLog` detail and `logDetail` output of `w-serv-webdata`). Code that matches the literal `[token]` in logs must be changed. Credentials other than tokens (URL credentials, `password=...`, `Authorization`, `Bearer`) are masked as well, and a token shorter than 4 characters is not masked.
+* **Error values of the data channel are masked** (`w-serv-webdata`): the `error` events of the server, the rejected values of frontend requests and the `{ state: 'error', msg }` returned to the frontend (for example the rejection of `authorizeExec`, `getUserIdByToken`, a `kpFunExt` function or your ORM) are replaced by a masked copy when they contain credentials or a recently seen token; a value without them is passed as is (same object). Fixed messages such as `permission denied` are never changed.
+* **Frontend with `useWaitToken: true`**: the `error` event for a `getToken` that throws or rejects carries a masked copy (same class, the original is unchanged) when the value contains credentials; a value without credentials is the same object as before.
+* New option `onTrace` (server and frontend) is forwarded to `w-serv-webdata` and from there to `w-serv-broadcast`. It is not forwarded to `w-converhp`, whose frontend has an option of the same name for retry and polling events.
+
+## Upgrade Notes
+
+### w-serv-webdata ^1.1.16: system functions, `sysFuncsPublic` (compatible default)
+`w-serv-hapi` forwards the new option `sysFuncsPublic` to `w-serv-webdata` as is (the whole option object is forwarded; nothing is defaulted or validated by `w-serv-hapi`).
+* **Default is unchanged: all three system functions are public.** When `sysFuncsPublic` is not given (undefined or null), a frontend without a token, and frontends built with components published earlier (whose polling carries no token), still bind, synchronize tables and receive pushes exactly as before.
+* **Recommended: set it explicitly** once your frontend uses a component that carries the token (the frontend `getToken` is also called for every polling round and its value is sent in `__sysToken__`). With `sysFuncsPublic: ['[sys:getFuncList]']`, a caller without a valid identity cannot get the table timestamps (`[sys:getTableTags]`) or the broadcasts (`[sys:polling]`), while a caller with a valid token works as usual. A caller without an identity is answered with a fixed `permission denied` message (polling: `[sys:polling] permission denied`), and the reason is reported through the server `error` event (`{ msg: 'permission denied', func }`; polling: `{ msg: '[sys:polling] permission denied', err: 'empty userId' }`). If `getUserIdByToken` throws or rejects, the call is always rejected, even for a function listed in `sysFuncsPublic`: an ordinary call is answered with the rejected value (and the value is reported through the `error` event), while polling is answered with the same fixed message and reported as `{ msg: '[sys:polling] verifyPolling error', err: <the value> }`.
+* A deployment whose `getUserIdByToken` always returns an empty string (for example a single sign-on service whose login page is used before logging in) must keep the default, or list exactly the system functions that the not-logged-in frontend needs and that carry nothing sensitive.
+* A value that is given but invalid (not an array, or an element that is not one of the three system function names) throws synchronously at construction (`invalid opt.sysFuncsPublic`, `invalid opt.sysFuncsPublic[0]`, ...); it never falls back to the default (`null` counts as not given). An empty array is valid and means every system function, including the function list, needs an identity. The array is copied at construction; changing it afterwards has no effect.
+* The gate is independent of `useDbOrm`.
+
+```alias
+let wsrv = new WServHapiServer({
+    //...
+    getUserIdByToken: async (token) => { //fully verify the token, return the user id, or '' when there is no identity
+        return await verifyAndGetUserId(token)
+    },
+    sysFuncsPublic: ['[sys:getFuncList]'], //recommended once the frontend sends the token
+})
+```
+
+### Changing identity needs a new frontend connection
+The identity of the polling is bound to the `clientId` of the frontend connection. If the `getToken` of a connected frontend starts returning the token of **another** user, the polling of that connection is rejected (server `error` reason `clientId belongs to another userId`) and no pushes arrive, until the old binding is released when that `clientId` goes offline (about 10 seconds after its last accepted polling; in our check the polling was accepted again under the new identity after about 9 seconds, and a table change made inside that window was never delivered afterwards). The binding is by user, not by token: another token of the **same** user changes nothing. With the default (all three public), a frontend that started without a token is also bound (to the empty identity), so logging in on the same connection is rejected the same way. With `sysFuncsPublic: ['[sys:getFuncList]']`, a connection that loses its token is rejected by the gate itself (reason `empty userId`) and stays rejected. To change identity (for example log out, then log in as another user), reload the page or stop the frontend (`clearBroadcast` and `clearSync`) and create a new `WServHapiClient`; do not only change what `getToken` returns.
+
+### Dependencies
+`w-serv-webdata` is now required at `^1.1.16` (which requires `w-serv-broadcast` `^1.1.11`).
+
+## Documentation
+To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-serv-hapi/WServHapiServer.html).

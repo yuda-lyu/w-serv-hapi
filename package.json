@@ -1,15 +1,16 @@
 {
   "name": "w-serv-hapi",
-  "version": "1.1.71",
+  "version": "1.1.72",
+  "description": "以Hapi提供前端呼叫後端函數與資料表同步之伺服端及前端套件",
   "main": "dist/w-serv-hapi-server.umd.js",
   "dependencies": {
-    "w-converhp": "^2.1.70",
-    "w-serv-webdata": "^1.1.81",
-    "wsemi": "^1.9.106"
+    "w-converhp": "^2.1.71",
+    "w-serv-webdata": "^1.1.82",
+    "wsemi": "^1.9.107"
   },
   "devDependencies": {
-    "w-orm-lowdb": "^1.0.99",
-    "w-package-tools": "^1.1.36"
+    "w-orm-lowdb": "^1.0.100",
+    "w-package-tools": "^1.1.37"
   },
   "scripts": {
     "test": "mocha --parallel \"test/*.test.mjs\" --timeout 180000",
@@ -27,7 +28,13 @@
     "synchronize",
     "hapi",
     "nodejs",
-    "browser"
+    "browser",
+    "api server",
+    "rpc",
+    "data sync",
+    "伺服器",
+    "遠端呼叫",
+    "資料同步"
   ],
   "author": "yuda-lyu(semisphere)",
   "license": "MIT"
