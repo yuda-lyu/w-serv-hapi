@@ -354,7 +354,7 @@ describe('api-diaglog-mask', function() {
     describe('共用語料(wsemi/src/_diagCases.mjs)之接線: 依本套件適用之子集', function() {
 
         //WIRE, 語料中wire:true之全部案例對本套件之適用性(每案必有判定; 語料新增wire案例而未判定者轉紅, 提醒補判定)
-        //run: 經本套件之出口重跑(T07、K09、P01經細節出口; R01經交給監聽器之值); 其餘為不適用及理由
+        //run: 經本套件之出口重跑(T07、K09、P01經細節出口; R01經交給監聽器之值; R28經全部出口); 其餘為不適用及理由
         //2026-10-31(R16)起本套件經wsemi之getDiag輸出細節(diag(label, safe, detail)站點1處, 兩端各1), 故不需已登錄秘密之細節拷貝案(K01、V02、E01、E07、S07)仍不適用(不宣告秘密清單), 不需秘密之K09、P01改為重跑
         let NA_SECRET = '需已登錄之秘密(getDiagSecrets導出): 本套件不持有靜態秘密(token為getToken之動態值, 由w-serv-webdata之token簿記住), 不宣告秘密清單; 以不宣告結構性滿足(無從挖空固定詞彙)'
         let NA_COPY = '細節拷貝(maskDiagCopy)之案例, 需已登錄之秘密(ctx.sec): 本套件不宣告秘密清單; 拷貝規則由wsemi單一擁有並於其內測以同一語料測過, 本套件之細節出口以不需秘密之K09、P01與T07接線'
@@ -364,6 +364,7 @@ describe('api-diaglog-mask', function() {
             R01: 'run',
             K09: 'run',
             P01: 'run',
+            R28: 'run', //wsemi 1.9.116: 共用連線資源換為[Object]不靠秘密清單, 本套件之diag.err(getToken)與細節出口皆適用
             T01: NA_SECRET,
             R02: NA_SECRET,
             R04: NA_SECRET,
@@ -471,6 +472,20 @@ describe('api-diaglog-mask', function() {
                     assert.strict.deepEqual(verify(c, [e, out], ctx), null)
                 })
             }
+
+            //R28(錯誤持有共用之連線資源): 換為[Object]不靠秘密清單, 經全部出口重跑(getToken之拋出值可為持有agent、socket之HTTP客戶端錯誤)
+            //與語料之差異: 本套件不宣告秘密清單, 故語料之密碼改為通用憑證樣式形(password=…)使訊息仍受遮罩, 期望訊息為'failed password=***'(語料為'failed ***')
+            it(`R28(錯誤持有共用之連線資源agent、socket、http2之Session、undici分派器: 副本內為[Object], 不含他請求資料)經${route.name}`, async function() {
+                let c = byId('R28')
+                let ctx = mkCtx()
+                ctx.sec.password = `password=${PW}`
+                let e = c.make(ctx)
+                //前提: 原值持有他請求資料(本案有鑑別力)
+                assert.strict.deepEqual(str(e).includes('zzOtherReq91'), true)
+                let out = await route.run(e)
+                assert.strict.deepEqual([out !== e, out.message, out.request.agent, out.request.socket, out.session, out.dispatcher], [true, 'failed password=***', '[Object]', '[Object]', '[Object]', '[Object]'])
+                assert.strict.deepEqual([str(out).includes('zzOtherReq91'), str(out).includes(PW)], [false, false])
+            })
 
             //K09(憑證鍵名之值整體***)與P01(存取器不執行)不需已登錄之秘密, 經細節出口重跑
             if (route.detail) {

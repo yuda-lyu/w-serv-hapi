@@ -351,7 +351,7 @@
 | `README.md`、`docs/`(jsdoc 產物)、`scl.mjs`(17)、`srv.mjs`(10)、`web.html`(21) 內之 `console.*` | 範例與示範腳本(隨包發布,但非套件之執行碼) | — | 非站點,不改 | — |
 | `test/tools/child-exit.mjs`(29)、`child-client.mjs`(8)、`child-import.mjs`(2) 內之 `console.log` | 子行程之標記輸出(測試工具) | — | 非套件程式,不改 | — |
 
-**共用語料之適用子集**(`wsemi/src/_diagCases.mjs`,wsemi 1.9.33 起 wire:true 共 23 案;新增 A11、C14、U22 為 `genDiagFunLog`、`getDiagBriefErr`、`getDiagSecrets` 之案,判不適用):經本套件之出口重跑者 **T07**(未登錄之憑證樣式)經伺服端 console(logDetail)、伺服端 funLog 之 detail、前端 console(logDetail)、前端交給監聽器之值 4 條出口;**R01**(不含憑證之錯誤回傳同一物件)經前端交給監聽器之值;**K09**(憑證鍵名之值整體 `***`)、**P01**(存取器屬性不執行)經三條細節出口(伺服端 console、伺服端 funLog、前端 console);其餘判定與理由載於 `api-diaglog-mask` 之 `WIRE` 表,語料新增 wire 案例而 `WIRE` 表未判定者轉紅.
+**共用語料之適用子集**(`wsemi/src/_diagCases.mjs`,wsemi 1.9.116 起 wire:true 共 24 案;1.9.33 新增之 A11、C14、U22 為 `genDiagFunLog`、`getDiagBriefErr`、`getDiagSecrets` 之案,判不適用;1.9.116 新增之 R28〔錯誤持有共用之連線資源:agent、socket、http2 Session、undici 分派器,副本內為 `[Object]`,不需秘密清單即生效,故不含憑證者亦為副本〕判適用,經下列 4 條出口重跑,與語料之差異:本套件不宣告秘密清單,語料之密碼改為 `password=…` 通用樣式形,期望訊息為 `failed password=***`):經本套件之出口重跑者 **T07**(未登錄之憑證樣式)經伺服端 console(logDetail)、伺服端 funLog 之 detail、前端 console(logDetail)、前端交給監聽器之值 4 條出口;**R01**(不含憑證之錯誤回傳同一物件)經前端交給監聽器之值;**K09**(憑證鍵名之值整體 `***`)、**P01**(存取器屬性不執行)經三條細節出口(伺服端 console、伺服端 funLog、前端 console);其餘判定與理由載於 `api-diaglog-mask` 之 `WIRE` 表,語料新增 wire 案例而 `WIRE` 表未判定者轉紅.
 
 **測試**:`test/api-diaglog-console.test.mjs`(新,16 案,port 2 個)——預設輸出、logDetail、funLog、有監聽者四面向 × 兩端;`test/api-diaglog-mask.test.mjs`(改:console 出口案給 `logDetail:true`,新增 funLog 之 detail 路徑、K09、P01 與 WIRE 表之 A11、C14、U22 判定)、`test/api-error-listener.test.mjs`(改:子行程 stderr 預設只含標籤與摘要、不含原文;新增 `logDetail` 兩案,`test/tools/child-exit.mjs` 第 6 參數 `detail`、`child-client.mjs` 之 `no-listener-detail` 模式)。
 

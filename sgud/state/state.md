@@ -22,7 +22,7 @@
 | 前端(useWaitToken、getToken、停止) | R10、R11、R12 | unit-client-init、api-client-wait-token、api-client-stop、api-error-listener | 完成 |
 | 身分驗證責任與系統函數關卡(`sysFuncsPublic`) | R13 | api-sys-funcs、api-sync-authorize、api-authorize | 完成(2026-10-24):預設三者皆公開(相容),顯式設定原樣轉傳,輪詢之身分與 clientId 綁定;JSDoc、README〈Identity verification〉〈Upgrade Notes〉已載 |
 | 診斷輸出選項(`logDetail`、`funLog`,w-serv-webdata 1.1.18 起) | R1、R14 | api-diaglog、unit-client-init、unit-optDoc | 完成:兩端整包轉傳,JSDoc 已列(遮罩字樣依 w-serv-webdata 1.1.20 改為 `***`);前端 `useWaitToken=true` 時先行檢核(拋 `invalid opt.logDetail`、`invalid opt.funLog`) |
-| **診斷輸出與遮罩由 wsemi 單一擁有(本套件之 console 出口與自發 error)** | R15、R16 | api-diaglog-mask、api-ontrace、api-diaglog、api-error-listener | 完成(2026-10-30,排程第 161 項):本套件為轉傳端,不持有秘密、不寫遮罩;前端 `getToken` 之拋出／reject 值於 catch 站點先遮罩(現經 `diag.err`);交給使用端監聽器之下游值原樣;L15 解除.console 出口之處置由 R16 取代(下行) |
+| **診斷輸出與遮罩由 wsemi 單一擁有(本套件之 console 出口與自發 error)** | R15、R16 | api-diaglog-mask、api-ontrace、api-diaglog、api-error-listener | 完成(2026-10-30,排程第 161 項):本套件為轉傳端,不持有秘密、不寫遮罩;前端 `getToken` 之拋出／reject 值於 catch 站點先遮罩(現經 `diag.err`);交給使用端監聽器之下游值原樣;L15 解除.console 出口之處置由 R16 取代(下行);wsemi 1.9.116 語料 wire 案 R28(錯誤持有共用之連線資源,換為 `[Object]`)判適用,`api-diaglog-mask` 經 4 條出口重跑(2026-12-17) |
 | **console 出口預設只輸出安全摘要,`logDetail`／`funLog` 取細節** | R16 | api-diaglog-console、api-diaglog-mask、api-error-listener | 完成(2026-10-31,排程第 158 項):兩端無 error 監聽者時 `diag('[w-serv-hapi] error', { from, ...diag.brief(err) }, () => err, 'error')`(wsemi `getDiag`):預設 `console.error(標籤, { from, errType, errCode? })` 不含錯誤原文與使用端之值;`logDetail:true` 輸出遮罩後細節;`funLog` 只收 `(label, safe, detail)`;有監聽者不經出口.`from` 為固定詞彙(downstream、clear、start、stop;getToken、startSync).全部 console.* 站點全表見 R16;4 處 `useShowLog` 資訊行刻意不套.README〈Breaking changes〉已載 |
 
 ## 最近一次驗證
