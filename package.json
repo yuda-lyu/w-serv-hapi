@@ -1,16 +1,16 @@
 {
   "name": "w-serv-hapi",
-  "version": "1.1.84",
+  "version": "1.1.85",
   "description": "以Hapi提供前端呼叫後端函數與資料表同步之伺服端及前端套件",
   "main": "dist/w-serv-hapi-server.umd.js",
   "dependencies": {
-    "w-converhp": "^2.1.79",
-    "w-serv-webdata": "^1.1.93",
-    "wsemi": "^1.9.116"
+    "w-converhp": "^2.1.80",
+    "w-serv-webdata": "^1.1.94",
+    "wsemi": "^1.9.117"
   },
   "devDependencies": {
-    "w-orm-lowdb": "^1.0.109",
-    "w-package-tools": "^1.1.40"
+    "w-orm-lowdb": "^1.0.110",
+    "w-package-tools": "^1.1.41"
   },
   "scripts": {
     "test": "mocha --parallel \"test/*.test.mjs\" --timeout 180000",
