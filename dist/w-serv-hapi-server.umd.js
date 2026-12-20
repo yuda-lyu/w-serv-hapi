@@ -1,5 +1,5 @@
 /*!
- * w-serv-hapi-server v1.1.90
+ * w-serv-hapi-server v1.1.91
  * (c) 2018-2021 yuda-lyu(semisphere)
  * Released under the MIT License.
  */
