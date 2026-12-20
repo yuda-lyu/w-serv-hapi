@@ -229,7 +229,7 @@ describe('api-options', function() {
         let fdBase = useTempFolder('options-upload-fail-base')
         try {
 
-            //pathUploadTemp置於一般檔案之下, 使w-converhp建構時無法建立資料夾而以延後之error事件通知
+            //pathUploadTemp置於一般檔案之下, 使w-conver-hapi建構時無法建立資料夾而以延後之error事件通知
             let fp = `${fdBase}/a-file`
             fs.writeFileSync(fp, 'x')
             srv = newServer('upload-fail', { port, pathUploadTemp: `${fp}/sub` })

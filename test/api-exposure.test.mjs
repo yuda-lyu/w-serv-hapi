@@ -14,7 +14,7 @@ let { portOf } = wPorts
  * - opt.useInert「靜態檔案不經verifyConn，即對所有連線者公開。未給(undefined或null)時取預設；有給但非布林值(如字串'false'、數值0)時建構即同步拋錯，不會退回提供，預設true」
  * - opt.pathStaticFiles「未給(undefined或null)時取預設；有給但非非空字串時不論useInert皆建構即同步拋錯，不會改為公開預設資料夾，預設'dist'」
  * - opt.corsOrigins「給予['*']代表允許外部任意網域跨域('*'須單獨出現)。給予單一字串時視為只含該網域之陣列；給予false或[](含只有空字串者)代表停用跨域：不回應CORS標頭…陣列中之空字串會被忽略。未給(undefined或null)時取預設；給予其他值時建構即同步拋錯，不會退回預設；hapi不接受之陣列(如含非字串元素、'*'與其他網域並存)由hapi於建構時同步拋錯…預設['http://localhost']」
- * - R9「檢核早於Hapi與w-converhp之建構, 拋錯時不留任何資源」: 以w-converhp建構時即建立之pathUploadTemp是否存在斷言
+ * - R9「檢核早於Hapi與w-conver-hapi之建構, 拋錯時不留任何資源」: 以w-conver-hapi建構時即建立之pathUploadTemp是否存在斷言
  *
  * 各案例之建構一律置於try內, 使建構失敗(含回歸)時仍會關閉佔埠伺服器與刪除暫存資料夾, 而以失敗呈現而非使測試行程掛住
  */

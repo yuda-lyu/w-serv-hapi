@@ -1,7 +1,7 @@
 import assert from 'assert'
 import net from 'net'
 import { inspect } from 'util'
-import WConverhpClient from 'w-converhp/src/WConverhpClient.mjs'
+import WConverhpClient from 'w-conver-hapi/src/WConverhpClient.mjs'
 import WServHapiServer from '../src/WServHapiServer.mjs'
 import WServHapiClient from '../src/WServHapiClient.mjs'
 import { useTempFolder, removeTempFolder, waitFor } from './tools/api-setup.mjs'
@@ -265,7 +265,7 @@ describe('api-diaglog-console', function() {
         })
 
         it('建構期暫存之error於建構子回傳後轉出: 同樣只輸出摘要(建構期之來源別保留)', async function() {
-            //建構期間下層(w-converhp)可能延後派發error, 先暫存後轉出; 以暫存資料夾無法建立觸發(pathUploadTemp指向既有之檔案)
+            //建構期間下層(w-conver-hapi)可能延後派發error, 先暫存後轉出; 以暫存資料夾無法建立觸發(pathUploadTemp指向既有之檔案)
             let { lines, restore } = capture()
             let fd = useTempFolder('diaglog-console-srv-ctor')
             let wsrv = new WServHapiServer({
@@ -274,7 +274,7 @@ describe('api-diaglog-console', function() {
                 useShowLog: false,
                 pathUploadTemp: `${fd}/uploadTemp`,
                 fpTableTags: `${fd}/tableTags.json`,
-                verifyConn: 'not-a-function', //w-converhp於建構期以error事件送出(R2)
+                verifyConn: 'not-a-function', //w-conver-hapi於建構期以error事件送出(R2)
             })
             try {
                 await wsrv.ready()

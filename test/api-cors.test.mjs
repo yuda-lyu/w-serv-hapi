@@ -9,7 +9,7 @@ let { portOf } = wPorts
  * 驗證跨域相關標頭
  *
  * 規格來源: WServHapiServer之opt.corsOrigins,
- * 與w-converhp之serverHapi契約「外部提供者須自行於其routes.cors設定additionalExposedHeaders含
+ * 與w-conver-hapi之serverHapi契約「外部提供者須自行於其routes.cors設定additionalExposedHeaders含
  * Return-Type、Return-Msg、Return-Retryable、Content-Disposition，否則前端(browser)與API不同源時download會失效」
  */
 describe('api-cors', function() {
@@ -33,7 +33,7 @@ describe('api-cors', function() {
         }
     })
 
-    it('回應應曝露w-converhp協定所需之四個標頭', async function() {
+    it('回應應曝露w-conver-hapi協定所需之四個標頭', async function() {
         let res = await fetchMain()
         let expose = res.headers.get('access-control-expose-headers') || ''
         let ks = expose.split(',').map((v) => {

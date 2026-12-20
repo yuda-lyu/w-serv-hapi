@@ -16,7 +16,7 @@ let { portOf, reserved } = wPorts
  * - 建議w-serv-hapi調整.md第3點: 經本套件之前端(retryMain=3), 取得函數清單後立即停止前端再停伺服器, 停止後之error 0則, 行程於停止後500ms內自然結束
  *
  * 行程結束時間須於獨立行程觀察, 故以子行程執行(test/tools/child-exit.mjs之stop-*模式);
- * 重試訊息為w-converhp前端之console.log, 以子行程stdout中CLIENT-STOP之後之行計數
+ * 重試訊息為w-conver-hapi前端之console.log, 以子行程stdout中CLIENT-STOP之後之行計數
  */
 describe('api-client-stop', function() {
 

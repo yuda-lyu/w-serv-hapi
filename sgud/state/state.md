@@ -5,14 +5,14 @@
 ## 版本與相依
 
 - 套件版本(package.json):1.1.13(連動版;本輪修改未發布,發布與升版由使用者/主控處理).
-- 相依:w-converhp ^2.1.13(安裝 2.1.13)、w-serv-webdata ^1.1.21(安裝 1.1.21)、**wsemi ^1.9.36**(安裝 1.9.36;本套件直接使用 `wsemi/src/getDiag.mjs`、`evEmit.mjs`);devDependencies:w-orm-lowdb ^1.0.41、w-package-tools ^1.1.21.
+- 相依:w-conver-hapi ^2.1.13(安裝 2.1.13)、w-serv-webdata ^1.1.21(安裝 1.1.21)、**wsemi ^1.9.36**(安裝 1.9.36;本套件直接使用 `wsemi/src/getDiag.mjs`、`evEmit.mjs`);devDependencies:w-orm-lowdb ^1.0.41、w-package-tools ^1.1.21.
 - dist 由發布流程重建(內嵌下層),本輪未重建.
 
 ## 功能現況
 
 | 功能 | 規則 | 測試檔 | 現況 |
 |---|---|---|---|
-| 轉傳選項不另訂預設與檢核(含 `sysFuncsPublic`、`onTrace`) | R1、R13 | unit-optDoc、api-options、api-sys-funcs、unit-client-init、api-ontrace | 完成;JSDoc 已列 `sysFuncsPublic`、`onTrace`(2026-10-30);`onTrace` 只到 w-serv-webdata→w-serv-broadcast,不轉交 w-converhp(其前端同名選項為重試與合併輪詢事件) |
+| 轉傳選項不另訂預設與檢核(含 `sysFuncsPublic`、`onTrace`) | R1、R13 | unit-optDoc、api-options、api-sys-funcs、unit-client-init、api-ontrace | 完成;JSDoc 已列 `sysFuncsPublic`、`onTrace`(2026-10-30);`onTrace` 只到 w-serv-webdata→w-serv-broadcast,不轉交 w-conver-hapi(其前端同名選項為重試與合併輪詢事件) |
 | 設定錯誤同步拋出、環境錯誤走 error 事件 | R2、R3 | api-options、api-error-listener | 完成;含 `sysFuncsPublic` 無效值同步拋錯 |
 | **使用端 error 監聽器同步拋錯之通報受 `logDetail`／`funLog` 控制** | R11、R16 規則 5 | api-error-listener | 完成(2026-11-01,hapi234):兩端 `evEmit(…, optEmit)`,`optEmit = { tag, logDetail, funLog }`;預設 stderr 只含 `'[wsemi w-serv-hapi] listener threw'` 與 `{ errType }`(不含拋出值),`logDetail:true` 含遮罩後細節,`funLog` 只交給它;行程不崩潰、ready／stop 結果不受影響(既有語意不變).JSDoc 兩端、README〈Diagnostic output〉已載.原因:wsemi 1.9.34 起 `evEmit` 預設只輸出安全摘要(原三案斷言含原文而轉紅),且原呼叫只傳 `tag`,通報不受本套件之選項控制 |
 | stop 與資源釋放 | R4、R12 | api-options、api-client-stop | 完成 |
@@ -27,10 +27,10 @@
 
 ## 最近一次驗證
 
-- 2026-11-01(hapi234,wsemi 1.9.36 + w-serv-webdata 1.1.21 + w-converhp 2.1.13):全套 `npm test`(`quiet-run`,於同一次取鎖內)**197 綠 0 紅**(約 1.4 分鐘;原 191 + `api-error-listener` 由 3 案改寫為 9 案〔淨增 6〕).修前:HEAD 原 `api-error-listener` 對 HEAD src **3 紅**(監聽器拋錯三案斷言 stderr 含原文,實得不含);新測試對 HEAD src 6 紅(logDetail 3、funLog 3);修後全綠.變異 10/10 被抓到、預期紅集合逐項相符(帳本〈變異驗證紀錄〉2026-11-01);repo 之 src 未被變異.eslint(改動檔)0 error.
-- 2026-10-31(排程第 158 項,wsemi 1.9.33 + w-serv-webdata 1.1.20 + w-converhp 2.1.12):全套 `npm test`(`quiet-run --lock`,凍結碼)**191 綠 0 紅**(約 1.5 分鐘;原 168 + `api-diaglog-console` 16 + `api-diaglog-mask` 新增 funLog 與 K09、P01 路徑 + `api-error-listener` 新增 logDetail 2 案).修前紅(src 為 HEAD、新測試):`api-diaglog-console` 16 案中 **14 紅 2 綠**(2 綠為「有 error 監聽者」之守住案);變異 16/16 被抓到、src 逐位元組還原(帳本〈變異驗證紀錄〉2026-10-31).eslint(改動檔)0 error.
+- 2026-11-01(hapi234,wsemi 1.9.36 + w-serv-webdata 1.1.21 + w-conver-hapi 2.1.13):全套 `npm test`(`quiet-run`,於同一次取鎖內)**197 綠 0 紅**(約 1.4 分鐘;原 191 + `api-error-listener` 由 3 案改寫為 9 案〔淨增 6〕).修前:HEAD 原 `api-error-listener` 對 HEAD src **3 紅**(監聽器拋錯三案斷言 stderr 含原文,實得不含);新測試對 HEAD src 6 紅(logDetail 3、funLog 3);修後全綠.變異 10/10 被抓到、預期紅集合逐項相符(帳本〈變異驗證紀錄〉2026-11-01);repo 之 src 未被變異.eslint(改動檔)0 error.
+- 2026-10-31(排程第 158 項,wsemi 1.9.33 + w-serv-webdata 1.1.20 + w-conver-hapi 2.1.12):全套 `npm test`(`quiet-run --lock`,凍結碼)**191 綠 0 紅**(約 1.5 分鐘;原 168 + `api-diaglog-console` 16 + `api-diaglog-mask` 新增 funLog 與 K09、P01 路徑 + `api-error-listener` 新增 logDetail 2 案).修前紅(src 為 HEAD、新測試):`api-diaglog-console` 16 案中 **14 紅 2 綠**(2 綠為「有 error 監聽者」之守住案);變異 16/16 被抓到、src 逐位元組還原(帳本〈變異驗證紀錄〉2026-10-31).eslint(改動檔)0 error.
 
-- 2026-10-30(排程第 161 項遷移,wsemi 1.9.31 + w-serv-webdata 1.1.20 + w-converhp 2.1.12):最終碼階段 A(`api-diaglog-mask`＋`api-ontrace`＋`unit-optDoc`＋`api-diaglog`＋`unit-ports`)**40 綠 0 紅**;修前紅(src 退回 HEAD)13 紅(`api-diaglog-mask` 11、`unit-optDoc` 2)、HEAD 版 `api-diaglog` 於新依賴下 4 紅;變異 12/12 被抓到.全套結果見下行.eslint(改動檔)0 error.變異與修前紅紀錄:帳本〈變異驗證紀錄〉2026-10-30.
+- 2026-10-30(排程第 161 項遷移,wsemi 1.9.31 + w-serv-webdata 1.1.20 + w-conver-hapi 2.1.12):最終碼階段 A(`api-diaglog-mask`＋`api-ontrace`＋`unit-optDoc`＋`api-diaglog`＋`unit-ports`)**40 綠 0 紅**;修前紅(src 退回 HEAD)13 紅(`api-diaglog-mask` 11、`unit-optDoc` 2)、HEAD 版 `api-diaglog` 於新依賴下 4 紅;變異 12/12 被抓到.全套結果見下行.eslint(改動檔)0 error.變異與修前紅紀錄:帳本〈變異驗證紀錄〉2026-10-30.
 - 全套 `npm test`(`quiet-run --lock`,最終碼):**168 綠 0 紅**(約 1 分鐘;原 147 + `api-diaglog-mask` 18 + `api-ontrace` 3).
 
 ## 已知缺口與待辦
@@ -38,7 +38,7 @@
 - 各 w-web-* 之 `sysFuncsPublic` 嚴格設定(只公開 `['[sys:getFuncList]']`;w-web-sso 不得採嚴格設定)由主控另輪連動,不在本套件.
 - 使用方須顯式設定 `sysFuncsPublic` 才收緊(L14);換身分須重建前端連線(L13).
 - 本套件不持有秘密,不認識之裸字串密碼與 token、不含憑證樣式之錯誤原文與使用端自填之值不在 `logDetail` 細節輸出之遮罩保證內(2026-10-31 起預設只輸出安全摘要,不輸出之;給 `logDetail:true`／`funLog` 者自負,R16、L15).
-- w-converhp 之同型 console 出口(`verifyConn error for apiType[…]`、`listener of event[…] error`)另案,不在本套件.
-- 待裁示(可選,低優先):是否另轉交 w-converhp 前端之 `onTrace`(重試與合併輪詢事件;目前不轉交,理由見 R15 與 JSDoc).
+- w-conver-hapi 之同型 console 出口(`verifyConn error for apiType[…]`、`listener of event[…] error`)另案,不在本套件.
+- 待裁示(可選,低優先):是否另轉交 w-conver-hapi 前端之 `onTrace`(重試與合併輪詢事件;目前不轉交,理由見 R15 與 JSDoc).
 - 受影響之下游(依賴 w-serv-hapi `^1.1.10`):w-web-sso、w-web-api、w-web-task、w-web-perm——升版後日誌之 `[w-serv-hapi]` 行不再含原始憑證樣式;**2026-10-31 起該行預設只含 `[w-serv-hapi] error { from, errType, errCode? }`,不再含錯誤原文**(需原文者掛 error 監聽,或給 `logDetail:true`／`funLog`;其日誌過濾若比對訊息文字須檢視);發布與連動由主控處理.
 - 其餘已知限制見帳本 L2、L9–L12、L13、L14.

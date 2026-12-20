@@ -10,7 +10,7 @@ let { portOf } = wPorts
  *
  * 規格來源:
  * - WServHapiServer之@returns「可監聽error事件…使用端error監聽器之同步拋錯不會使行程崩潰(改以console.error輸出)…ready…啟動失敗時以原錯誤reject；stop…恆resolve」
- *   「涵蓋…執行期錯誤(含w-converhp、w-serv-webdata、w-serv-broadcast、w-sync-webdata經本套件轉送者)…未監聽error時改以console.error輸出(前綴[w-serv-hapi])，預設只輸出固定標籤與錯誤類別、代碼之安全摘要…細節由opt.logDetail或opt.funLog取得」
+ *   「涵蓋…執行期錯誤(含w-conver-hapi、w-serv-webdata、w-serv-broadcast、w-sync-webdata經本套件轉送者)…未監聽error時改以console.error輸出(前綴[w-serv-hapi])，預設只輸出固定標籤與錯誤類別、代碼之安全摘要…細節由opt.logDetail或opt.funLog取得」
  * - WServHapiClient之@returns「本套件自發之error…監聽器之同步拋錯不會使行程崩潰(改以console.error輸出)」「未監聽error時，本套件…之error改以console.error輸出…預設只含固定標籤'[w-serv-hapi] error'與錯誤類別、代碼之安全摘要…細節由opt.logDetail或opt.funLog取得」
  * - 兩端opt.logDetail、opt.funLog之「本套件自身之診斷輸出」: 監聽器拋錯之通報亦屬之(經wsemi之evEmit輸出, 標籤'[wsemi w-serv-hapi] listener threw'), 預設只含標籤與{ errType }, 不含拋出值; logDetail為true時含遮罩後之細節; funLog給予時只交給它而不寫console
  *

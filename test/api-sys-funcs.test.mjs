@@ -1,5 +1,5 @@
 import assert from 'assert'
-import WConverhpClient from 'w-converhp/src/WConverhpClient.mjs'
+import WConverhpClient from 'w-conver-hapi/src/WConverhpClient.mjs'
 import WServHapiServer from '../src/WServHapiServer.mjs'
 import { waitFor, startServer, startClient, useTempFolder, removeTempFolder } from './tools/api-setup.mjs'
 import wPorts from './tools/ports.mjs'

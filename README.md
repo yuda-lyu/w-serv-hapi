@@ -17,7 +17,7 @@ A wrapper hapi for data control and synchronization between nodejs and browser.
   - 要讓前端經 `authorizeExec` 授權操作資料表(`useDbOrm`、`kpOrm`);經 `kpOrm` 之ORM實例寫入 `tableNamesSync` 所列之表時,前端自動收到最新資料(前端須有該表之 `select` 權限)
 - 不適用:
   - 伺服器不是Hapi或要自備通訊物件:用 `w-serv-webdata`
-  - 只需前後端之函數呼叫與檔案傳輸:用 `w-converhp`
+  - 只需前後端之函數呼叫與檔案傳輸:用 `w-conver-hapi`
   - 只需伺服端向前端廣播:用 `w-serv-broadcast`
   - 資料表寫入之稽核欄位、輸入檢查與多人編輯控制:用 `w-serv-orm`
   - 由套件代為驗證token:本套件只呼叫使用端注入之驗證函數(見〈Identity verification〉)
@@ -53,7 +53,7 @@ A wrapper hapi for data control and synchronization between nodejs and browser.
 * The second kind is the report of a synchronous throw of your own `error` listener: `wsemi`'s `evEmit` catches it, so the process does not crash and `ready` / `stop` are not affected. It follows the same options. By default: `console.error('[wsemi w-serv-hapi] listener threw', { errType: 'Error' })`, never the thrown value. `logDetail: true` prints `{ event, err }` instead, with `err` (the value your listener threw) masked as above. `funLog(label, safe, detail)` takes it over in the same way (label `'[wsemi w-serv-hapi] listener threw'`) and nothing is written to the console.
 * When an `error` listener is attached and does not throw, the event is dispatched as before and neither the console nor `funLog` is used. The value handed to your `error` listener is not changed by `w-serv-hapi` (it is the value of the layer below), except the value thrown or rejected by your `getToken` while the frontend waits for a token (`useWaitToken: true`): it is masked before it is emitted (a value without credentials is passed as is, the same object), as `w-serv-webdata` masks the errors of `getToken` once the data synchronization is built.
 * The other console lines (`Server running at: ...`, the number of clients, `waiting token...`, `get token`) are not error output: they are fixed text, the port, the server address and a number of clients, with no value from outside, controlled by `useShowLog` and not by `logDetail` / `funLog`.
-* Output of the layers below that `w-serv-hapi` does not own is not covered (`w-converhp`, `w-serv-broadcast`, `w-sync-webdata` print or emit their own).
+* Output of the layers below that `w-serv-hapi` does not own is not covered (`w-conver-hapi`, `w-serv-broadcast`, `w-sync-webdata` print or emit their own).
 
 ## Installation
 
@@ -523,7 +523,7 @@ async function client() {
             r.uploadFile({
                 name: 'zdata.b1',
                 u8a: new Uint8Array([66, 97, 115]),
-            // u8a: new Uint8Array(fs.readFileSync('../_data/500mb.7z')), //最多500mb, 因測試使用w-converhp, 其依賴新版@hapi/pez無法處理1g檔案, 會出現: Invalid string length
+            // u8a: new Uint8Array(fs.readFileSync('../_data/500mb.7z')), //最多500mb, 因測試使用w-conver-hapi, 其依賴新版@hapi/pez無法處理1g檔案, 會出現: Invalid string length
             }, ({ prog, p, m }) => {
                 console.log('uploadFile', prog, p, m)
             })
@@ -732,12 +732,12 @@ let cli = new WServHapiClient({
 ```
 
 ## Breaking changes
-Requires `w-serv-webdata ^1.1.20`, `w-converhp ^2.1.12` and `wsemi ^1.9.33`. Diagnostic output and masking now come from the shared module of `wsemi`; no compatibility with the earlier output is kept. What you may notice:
+Requires `w-serv-webdata ^1.1.20`, `w-conver-hapi ^2.1.12` and `wsemi ^1.9.33`. Diagnostic output and masking now come from the shared module of `wsemi`; no compatibility with the earlier output is kept. What you may notice:
 * **The console output of `w-serv-hapi` when no `error` listener is attached is now a safe summary by default** (server and frontend). It was `console.error('[w-serv-hapi]', value)` with the (credential-masked) value of the event, which could still carry the rejected value of `getUserIdByToken`, the value thrown by `getToken`, user ids and other text you supplied. It is now `console.error('[w-serv-hapi] error', { from, errType, errCode })` without any text (see *Diagnostic output*). Code that reads the error text from this console line (for example log filters matching the message after `[w-serv-hapi]`) must attach an `error` listener, or set `logDetail: true` (masked detail as the second argument) or `funLog` (label, safe, detail). The first argument is now `'[w-serv-hapi] error'` instead of `'[w-serv-hapi]'`; a substring match on `[w-serv-hapi]` still works. `logDetail` and `funLog` therefore now apply to the output of `w-serv-hapi` itself as well, in addition to being forwarded to `w-serv-webdata`.
 * **The mask text of the diagnostic output is `***` instead of `[token]`** (`funLog` detail and `logDetail` output of `w-serv-webdata`). Code that matches the literal `[token]` in logs must be changed. Credentials other than tokens (URL credentials, `password=...`, `Authorization`, `Bearer`) are masked as well, and a token shorter than 4 characters is not masked.
 * **Error values of the data channel are masked** (`w-serv-webdata`): the `error` events of the server, the rejected values of frontend requests and the `{ state: 'error', msg }` returned to the frontend (for example the rejection of `authorizeExec`, `getUserIdByToken`, a `kpFunExt` function or your ORM) are replaced by a masked copy when they contain credentials or a recently seen token; a value without them is passed as is (same object). Fixed messages such as `permission denied` are never changed.
 * **Frontend with `useWaitToken: true`**: the `error` event for a `getToken` that throws or rejects carries a masked copy (same class, the original is unchanged) when the value contains credentials; a value without credentials is the same object as before.
-* New option `onTrace` (server and frontend) is forwarded to `w-serv-webdata` and from there to `w-serv-broadcast`. It is not forwarded to `w-converhp`, whose frontend has an option of the same name for retry and polling events.
+* New option `onTrace` (server and frontend) is forwarded to `w-serv-webdata` and from there to `w-serv-broadcast`. It is not forwarded to `w-conver-hapi`, whose frontend has an option of the same name for retry and polling events.
 
 ## Upgrade Notes
 

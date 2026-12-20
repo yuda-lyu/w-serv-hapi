@@ -16,10 +16,10 @@
 |---|---|---|
 | port、corsOrigins、useInert、pathStaticFiles、apis、useShowLog | 本套件自用 | 已套:本地預設與檢核;有給而無效之處置見 R9(corsOrigins、useInert、pathStaticFiles 同步拋錯;port 依 R5 取預設;apis、useShowLog 取預設) |
 | fpTableTags(含舊名 fnTableTags) | 本套件處理舊名相容後轉傳 | 刻意:舊名相容須在本套件 |
-| apiName、pathUploadTemp、tokenType、sizeSlice、sizeMsg、verifyConn、delayForSlice | 轉傳 w-converhp | 已套:原樣轉傳(2026-10-13 兩名審查者以 22–23 個邊界值實測與原本之本地預檢最終值零差異) |
+| apiName、pathUploadTemp、tokenType、sizeSlice、sizeMsg、verifyConn、delayForSlice | 轉傳 w-conver-hapi | 已套:原樣轉傳(2026-10-13 兩名審查者以 22–23 個邊界值實測與原本之本地預檢最終值零差異) |
 | w-serv-webdata 之全部選項 | 轉傳 w-serv-webdata | 已套:`{ ...opt, fpTableTags }` 整包轉傳(含 1.1.16 起之 `sysFuncsPublic`:預設與檢核由下游單一擁有,本套件不訂,見 R13;1.1.18 起之 `logDetail`、`funLog`,見 R14) |
-| corsOrigins → w-converhp | 不轉傳 | 刻意:w-converhp 只於自建伺服器時使用,serverHapi 模式下為死傳 |
-| `src/WServHapiClient.mjs` 之 url、apiName、tokenType、sizeSlice、timeout、retryMain、retryUpload、retryDownload | 轉傳 w-converhp 前端 | 已套(2026-10-13):原樣轉傳.零差異由靜態控制流證明:各選項 w-converhp 之有效集合皆為原本地有效集合之子集(同一謂詞,或另加 `useLimitSafe`、`<= maxTimer`、上限截斷),且預設值相同,故對任一輸入 v,w-converhp(本地(v)) = w-converhp(v) |
+| corsOrigins → w-conver-hapi | 不轉傳 | 刻意:w-conver-hapi 只於自建伺服器時使用,serverHapi 模式下為死傳 |
+| `src/WServHapiClient.mjs` 之 url、apiName、tokenType、sizeSlice、timeout、retryMain、retryUpload、retryDownload | 轉傳 w-conver-hapi 前端 | 已套(2026-10-13):原樣轉傳.零差異由靜態控制流證明:各選項 w-conver-hapi 之有效集合皆為原本地有效集合之子集(同一謂詞,或另加 `useLimitSafe`、`<= maxTimer`、上限截斷),且預設值相同,故對任一輸入 v,w-conver-hapi(本地(v)) = w-conver-hapi(v) |
 | `src/WServHapiClient.mjs` 之 w-serv-webdata 前端選項 | 轉傳 w-serv-webdata 前端 | 已套(2026-10-13):`{ ...opt, getToken, getServerMethods, recvData }` 整包轉傳(原逐項列舉 7 個).getServerMethods、recvData 於下游為必填,由本套件提供預設;getToken 本套件等待 token 時自用 |
 | 前端四個回調函數(getRefreshState 等)及 1.1.18 起之 `logDetail`(有給須為布林)、`funLog`(有給須為函數)之檢核 | 由 w-serv-webdata 擁有,本套件先行以同規則檢核 | 刻意:useWaitToken=true 時 w-serv-webdata 延後至取得 token 才建構,不先檢核則設定錯誤晚於建構才出現(R10).兩處一致由 `test/unit-client-init.test.mjs` 之行為比對守住(下游前端於建構時拋錯之每個選項與無效值,本套件 useWaitToken=true 時須同步拋出同一訊息,下游新增選項自動納入) |
 
@@ -33,7 +33,7 @@
 
 **盤點**:下游拋錯點全集 `rg -n "throw new Error" node_modules/w-serv-webdata/src/WServWebdataServer.mjs node_modules/w-serv-webdata/src/WServWebdataServerExec.mjs node_modules/w-serv-webdata/src/WServWebdataServerSync.mjs`.
 
-| 錯誤(以 w-serv-webdata 1.1.12 為準,其伺服端之設定檢核與 1.1.10 相同,1.1.11 另增傳入之事件物件須具 emit、on、off(本套件傳 w-converhp 實體,恆符合);下游於建構其任何元件之前檢核,下游本身無殘留;惟本套件已先建構之 w-converhp 已建立 pathUploadTemp 資料夾,故 w-serv-webdata 之設定錯誤與其建構期執行期異常拋錯時該資料夾殘留,見 L9) | 通道 | 判準 |
+| 錯誤(以 w-serv-webdata 1.1.12 為準,其伺服端之設定檢核與 1.1.10 相同,1.1.11 另增傳入之事件物件須具 emit、on、off(本套件傳 w-conver-hapi 實體,恆符合);下游於建構其任何元件之前檢核,下游本身無殘留;惟本套件已先建構之 w-conver-hapi 已建立 pathUploadTemp 資料夾,故 w-serv-webdata 之設定錯誤與其建構期執行期異常拋錯時該資料夾殘留,見 L9) | 通道 | 判準 |
 |---|---|---|
 | useDbOrm=true 缺 operOrm/tableNamesExec/authorizeExec/kpOrm、authorizeExec 非函數、kpOrm 非物件、methodsExec 有給但非陣列 | 同步拋 | 已套 |
 | 未指定 useDbOrm 卻給了 operOrm、tableNamesExec、methodsExec、authorizeExec、kpOrm 或 tableNamesSync | 同步拋 | 已套 |
@@ -45,17 +45,17 @@
 | apis 與通訊路由衝突 | error 事件 + ready reject + 不啟動 | 已套 |
 | 埠被占用 | error 事件 + ready reject | 已套 |
 | port 非法 | 取預設 8080(R5) | 已套 |
-| corsOrigins、useInert、pathStaticFiles 有給而無效(R9) | 同步拋 `invalid opt.<名>`;檢核早於 Hapi 與 w-converhp 之建構,拋錯時無殘留 | 已套(2026-10-13) |
+| corsOrigins、useInert、pathStaticFiles 有給而無效(R9) | 同步拋 `invalid opt.<名>`;檢核早於 Hapi 與 w-conver-hapi 之建構,拋錯時無殘留 | 已套(2026-10-13) |
 | corsOrigins 為 hapi 不接受之陣列(`[123]`、`[null]`、`['*', x]`) | 同步拋(hapi 原訊息),無殘留 | 已套 |
-| verifyConn 有給而非函數(轉傳,R1) | w-converhp 建構期 error 事件(經 R3 於 ready 前送達)+ 通訊路由一律 permission denied | 已繼承(w-converhp 2.1.7 起;2.1.6 為放行,原 L4) |
+| verifyConn 有給而非函數(轉傳,R1) | w-conver-hapi 建構期 error 事件(經 R3 於 ready 前送達)+ 通訊路由一律 permission denied | 已繼承(w-conver-hapi 2.1.7 起;2.1.6 為放行,原 L4) |
 
 **測試**:`test/api-options.test.mjs`.
 
 ## R3 建構期間之 error 延後至建構子回傳後轉出
 
-**規則**:error 轉送監聽須在 w-serv-webdata 建構之前掛在 w-converhp 實體上;建構期間收到者先暫存,建構子回傳後以計時器依序轉出;啟動流程須先等轉出完成,使 `ready()` 之結果必晚於建構期之 error.
+**規則**:error 轉送監聽須在 w-serv-webdata 建構之前掛在 w-conver-hapi 實體上;建構期間收到者先暫存,建構子回傳後以計時器依序轉出;啟動流程須先等轉出完成,使 `ready()` 之結果必晚於建構期之 error.
 
-**why**:evem 為 eventemitter3,無監聽之 error 直接遺失;使用端只能在 `new` 回傳後才掛監聽.w-serv-webdata 1.1.7 於建構期同步 emit kpOrm 錯誤,1.1.8 已改為拋錯;目前建構期之 error 來自 w-converhp 之延後派發(例如暫存資料夾無法建立),本規則確保其於 `ready()` 結果之前送達.
+**why**:evem 為 eventemitter3,無監聽之 error 直接遺失;使用端只能在 `new` 回傳後才掛監聽.w-serv-webdata 1.1.7 於建構期同步 emit kpOrm 錯誤,1.1.8 已改為拋錯;目前建構期之 error 來自 w-conver-hapi 之延後派發(例如暫存資料夾無法建立),本規則確保其於 `ready()` 結果之前送達.
 
 **盤點**:`rg -n "emitError|constructing|pmFlush" src/WServHapiServer.mjs`.
 
@@ -65,33 +65,33 @@
 
 **規則**(停止之完整語意與順序見 R12):非同步啟動失敗時、`stop()` 時,皆以 `clearDownstream()` 釋放下游於同一事件物件上所建立之資源:`clearBroadcast`(w-serv-broadcast 之輪詢計時器)、`clearSync`(w-serv-webdata 1.1.10 起之同名包裝:先移除其掛於 kpOrm 之 change 監聽,再呼叫 w-sync-webdata 之 clearSync 取消待推播並將未落檔之時間戳寫入);兩者以 isfun 防護、可重複呼叫,清理失敗以 error 事件轉出且不中斷其餘清理.`stop()` 先等啟動結束(成功或失敗),再 `clearDownstream()`、已啟動者 `server.stop()`,恆 resolve.w-serv-webdata 建構拋錯時之清理由其自行負責,本套件不重複處理.此規則即 w-serv-webdata 1.1.10 檔頭規則 9「停止服務時呼叫clearBroadcast與clearSync」.
 
-**命名與呼叫路徑**:`clearSync` 一律經 w-serv-webdata 所建構之同一事件物件呼叫(2026-10-13 與 w-sync-webdata 主責 agent 確認).下游之釋放函數不可命名為 `stop`——w-converhp 已在同一物件上掛 `stop`(`WConverhpServer.mjs:2226`),各層皆擴充同一物件,同名即互相覆蓋.
+**命名與呼叫路徑**:`clearSync` 一律經 w-serv-webdata 所建構之同一事件物件呼叫(2026-10-13 與 w-sync-webdata 主責 agent 確認).下游之釋放函數不可命名為 `stop`——w-conver-hapi 已在同一物件上掛 `stop`(`WConverhpServer.mjs:2226`),各層皆擴充同一物件,同名即互相覆蓋.
 
 **盤點**:`rg -n "clearDownstream|clearBroadcast|clearSync|server\.stop" src/WServHapiServer.mjs`.
 
 **測試**:`test/api-options.test.mjs` 之兩個子行程案例(建構拋錯被 catch 後、啟動失敗未呼叫 stop,行程皆須於時限內自行結束)、「stop於啟動完成前呼叫時…」、「埠被占用時…stop仍可收尾」、「stop應釋放資料同步: 移除掛於kpOrm之change監聽, 之後資料表變更不再寫入時間戳檔」、「同步設定錯誤拋錯後不應殘留對kpOrm之change監聽與時間戳檔」、「下游之清理拋錯時stop仍resolve…」(清理之 try/catch)、「stop時尚未落檔之時間戳應寫入檔案…」、「時間戳落檔失敗時stop發出error事件且仍resolve」.
 
-## R5 port 之檢核比照 w-converhp
+## R5 port 之檢核比照 w-conver-hapi
 
 **規則**:`ispint(port, { useLimitSafe: true })` 且不超過 65535,否則取 8080;檢核與 `cint` 正規化成對(ispint 亦接受數字字串).
 
-**盤點**:`rg -n "ispint\(port" src/WServHapiServer.mjs node_modules/w-converhp/src/WConverhpServer.mjs`(兩處謂詞須一致).
+**盤點**:`rg -n "ispint\(port" src/WServHapiServer.mjs node_modules/w-conver-hapi/src/WConverhpServer.mjs`(兩處謂詞須一致).
 
 **測試**:`test/api-options.test.mjs`「port超出範圍時取預設值」.
 
 ## R6 不註冊 process 之 unhandledRejection、uncaughtException 與 uncaughtExceptionMonitor 監聽
 
-**規則**:函式庫不得於宿主程序註冊此三種監聽(含 import 時、建構時、執行期與 stop 後),全域錯誤政策由使用端自行決定.dist 內嵌下層(w-converhp、w-serv-webdata),故 dist 之監聽數取決於建置當時之下層:w-converhp 2.1.7 之三支 worker 產物 import 即註冊 3 個 `uncaughtExceptionMonitor`(原 L7),2.1.8 起為 0;dist 由發布流程以當下之相依重建,發布後以 `probe-listeners` 同法(import → ready → 切片上傳 → stop 各數一次)複驗.
+**規則**:函式庫不得於宿主程序註冊此三種監聽(含 import 時、建構時、執行期與 stop 後),全域錯誤政策由使用端自行決定.dist 內嵌下層(w-conver-hapi、w-serv-webdata),故 dist 之監聽數取決於建置當時之下層:w-conver-hapi 2.1.7 之三支 worker 產物 import 即註冊 3 個 `uncaughtExceptionMonitor`(原 L7),2.1.8 起為 0;dist 由發布流程以當下之相依重建,發布後以 `probe-listeners` 同法(import → ready → 切片上傳 → stop 各數一次)複驗.
 
 **依據**:家族既有結論——w-package-tools `src/rollupWorkerCore.mjs:850-854` 之註解:註冊後宿主整個程序之未捕捉錯誤都會被改成只印 log 不終止,等於函式庫劫持所有下游 app 之全域錯誤語意.本套件原於每次建構各註冊一組(建構失敗亦累增),且前一實例之監聽會吞掉後一實例建構時之同步拋錯(2026-10-13 實測:移除後,先建實例服務中時,後建實例之設定錯誤使行程立即以 exit 1 結束).
 
 **盤點**:`rg -n "process\.(on|once|addListener|prependListener)\(" src`(應無結果);發布前另對建置產物 `rg -c "outer:uncaughtExceptionMonitor|process\.(on|once)\(" dist`(應為 0).
 
-**測試**:`test/api-options.test.mjs`「建構失敗時不增加process之全域監聽」、「建構成功與stop皆不註冊process之全域監聽」(兩案皆數三種監聽);「import本套件伺服端與前端前後, process之三種全域監聽數不變(子行程)」(`test/tools/child-import.mjs`;分辨力:同工具 import 以 w-converhp 2.1.7 建置之舊 dist 得 0→3).
+**測試**:`test/api-options.test.mjs`「建構失敗時不增加process之全域監聽」、「建構成功與stop皆不註冊process之全域監聽」(兩案皆數三種監聽);「import本套件伺服端與前端前後, process之三種全域監聽數不變(子行程)」(`test/tools/child-import.mjs`;分辨力:同工具 import 以 w-conver-hapi 2.1.7 建置之舊 dist 得 0→3).
 
 ## R7 測試 port 集中配發
 
-**規則**:測試 port 一律由 `test/tools/ports.mjs` 之 `portOf` 取得,自 8700 起配發(與 w-converhp 之 8300 段錯開);8080 與 8199 保留;測試檔內不得出現 port 字面值(含註解).新增測試檔於 alloc 表末登記.
+**規則**:測試 port 一律由 `test/tools/ports.mjs` 之 `portOf` 取得,自 8700 起配發(與 w-conver-hapi 之 8300 段錯開);8080 與 8199 保留;測試檔內不得出現 port 字面值(含註解).新增測試檔於 alloc 表末登記.
 
 **測試**:`test/unit-ports.test.mjs`.
 
@@ -103,7 +103,7 @@
 
 ## R9 曝露與存取控制之自用選項有給而無效時建構即同步拋錯,不得退回預設
 
-**規則**:決定「哪些檔案不經授權即公開」(useInert、pathStaticFiles)與「哪些來源可跨來源讀取回應」(corsOrigins)之自用選項,未給(undefined、null)取預設;有給而無效時於建構時同步拋 `invalid opt.<名>`(R2 之通道,訊息格式同 w-serv-webdata),不得退回預設.檢核位於 Hapi 與 w-converhp 建構之前(w-converhp 建構時即建立 pathUploadTemp),拋錯時不留任何資源.corsOrigins 之值語意比照 w-converhp(其帳本 R26):`false`、`''`、`[]`、`['']` 代表停用跨域(`routes.cors` 為 false,不回應 CORS 標頭);非空字串 s 視為 `[s]`(`'*'` 即允許全部);陣列剔除空字串後交 hapi,hapi 不接受者由其同步拋錯(原訊息).
+**規則**:決定「哪些檔案不經授權即公開」(useInert、pathStaticFiles)與「哪些來源可跨來源讀取回應」(corsOrigins)之自用選項,未給(undefined、null)取預設;有給而無效時於建構時同步拋 `invalid opt.<名>`(R2 之通道,訊息格式同 w-serv-webdata),不得退回預設.檢核位於 Hapi 與 w-conver-hapi 建構之前(w-conver-hapi 建構時即建立 pathUploadTemp),拋錯時不留任何資源.corsOrigins 之值語意比照 w-conver-hapi(其帳本 R26):`false`、`''`、`[]`、`['']` 代表停用跨域(`routes.cors` 為 false,不回應 CORS 標頭);非空字串 s 視為 `[s]`(`'*'` 即允許全部);陣列剔除空字串後交 hapi,hapi 不接受者由其同步拋錯(原訊息).
 
 **why**:原本三者有給而無效即靜默改用預設,而 useInert 與 pathStaticFiles 之預設即公開資料夾——`useInert: 'false'`(環境變數之字串)、`0` 仍公開;`pathStaticFiles: ''`、`123` 即改公開 `dist`;corsOrigins 給 `false`、`[]`、`''`、`'http://a.example'`、`'*'`、`{}` 一律被換成 `['http://localhost']`,`[null]` 因 isearr 單元素陷阱被吞成預設、`[123]` 卻由 hapi 拋錯(同類值分屬兩通道).皆無任何訊號(2026-10-13 修正前實測).對標:expressjs/cors 與 @fastify/cors 之 `origin: false` 為停用、字串為單一來源;serve-static 與 @fastify/static 之 root 無效即設定時拋;hapi 之設定以 Joi 驗證,不合法即拋.
 
@@ -117,11 +117,11 @@
 
 | 刻意不套 | 理由(可挑戰) |
 |---|---|
-| port | R5:無效取 8080(比照 w-converhp) |
+| port | R5:無效取 8080(比照 w-conver-hapi) |
 | apis、useShowLog | 無效值所取之預設即安全側(不加路由/印 log),比照 w-serv-webdata 之 useDbOrm「非布林值視為未指定」.apis 之 `[{}]` 因 isearr 單元素陷阱被視為未給、`[{}, {}]` 則於 start 時由 hapi 拒絕,兩者不一致但皆不曝露 |
-| verifyConn(轉傳) | R1:由 w-converhp 單一擁有.w-converhp 2.1.7 起對有給而非函數者一律 permission denied,並於建構期發一則 error 事件(經 R3 於 ready 前送達);2.1.6 為放行(原 L4).與自用選項之通道不同(事件 vs 拋錯)係單一擁有之結果 |
-| 包裝物件(`new Boolean(false)`、`new String('')`) | 家族共用之判定式(wsemi isbol 即 lodash isBoolean、isestr)接受之:前者為真值而仍公開,後者使資料夾成為 `'/'`.由程式碼推得,未實測;非實際用法,w-converhp 同判定式,不另訂 |
-| corsOrigins 剔除空字串 | 變異驗證之等價變異:hapi 對 `['']` 本即無人相符,規格上觀察不到差別(只差預檢狀態碼 404 與 200,規格未定);保留以與 w-converhp 之實作與內部狀態一致 |
+| verifyConn(轉傳) | R1:由 w-conver-hapi 單一擁有.w-conver-hapi 2.1.7 起對有給而非函數者一律 permission denied,並於建構期發一則 error 事件(經 R3 於 ready 前送達);2.1.6 為放行(原 L4).與自用選項之通道不同(事件 vs 拋錯)係單一擁有之結果 |
+| 包裝物件(`new Boolean(false)`、`new String('')`) | 家族共用之判定式(wsemi isbol 即 lodash isBoolean、isestr)接受之:前者為真值而仍公開,後者使資料夾成為 `'/'`.由程式碼推得,未實測;非實際用法,w-conver-hapi 同判定式,不另訂 |
+| corsOrigins 剔除空字串 | 變異驗證之等價變異:hapi 對 `['']` 本即無人相符,規格上觀察不到差別(只差預檢狀態碼 404 與 200,規格未定);保留以與 w-conver-hapi 之實作與內部狀態一致 |
 
 **測試**:`test/api-exposure.test.mjs`.
 
@@ -130,10 +130,10 @@
 **規則**:
 
 1. 函數型選項(getToken、getServerMethods、recvData、四個回調函數)未給(undefined、null)取預設,有給而非函數時建構即同步拋 `invalid opt.<名>`;useWaitToken=true 而未給 getToken 時同步拋 `invalid opt.getToken when opt.useWaitToken=true`.兩種 useWaitToken 皆同一通道.
-2. 回傳 w-converhp 前端之事件物件(其建構不連線、不起計時器),於回傳前即建立;useWaitToken=false 時於建構子內同步建立資料同步(w-serv-webdata 於同一物件上擴充),true 時延後至取得 token.
+2. 回傳 w-conver-hapi 前端之事件物件(其建構不連線、不起計時器),於回傳前即建立;useWaitToken=false 時於建構子內同步建立資料同步(w-serv-webdata 於同一物件上擴充),true 時延後至取得 token.
 3. 等待 token:每 100ms 呼叫 getToken,回傳非空字串(可為 promise)即建立資料同步;不設次數上限;前一次之 promise 未結束前不再呼叫;首次檢查於建構子回傳後.getToken 拋錯或 reject 時發一則 error 事件(內容為其拋出值)並停止等待.
 4. clearBroadcast、clearSync 於回傳前即掛上:等待期間呼叫任一者即取消等待(清除計時器,其後 getToken 之結果不再作用、不發 error);建立資料同步後物件上之同名函數為 w-serv-webdata 所提供,等待期間取得之參照轉呼叫之.名稱沿用下游(R4).建立資料同步後之停止範圍見 R12.
-5. 本套件自發之 error(等待期間 getToken 之拋錯、建立資料同步之非預期例外)於回傳物件無 error 監聽者時改以 console.error 輸出(前綴 `[w-serv-hapi]`),有監聽者時經 evEmit 派發(R11).同一物件上下層各自之 error 依其自身之政策:w-serv-broadcast、w-sync-webdata 無監聽者時 console.error,w-converhp、w-serv-webdata 無監聽者時不輸出(本套件不攔截下層之派發).
+5. 本套件自發之 error(等待期間 getToken 之拋錯、建立資料同步之非預期例外)於回傳物件無 error 監聽者時改以 console.error 輸出(前綴 `[w-serv-hapi]`),有監聽者時經 evEmit 派發(R11).同一物件上下層各自之 error 依其自身之政策:w-serv-broadcast、w-sync-webdata 無監聽者時 console.error,w-conver-hapi、w-serv-webdata 無監聽者時不輸出(本套件不攔截下層之派發).
 
 **why**:2026-10-13 w-serv-broadcast 主責 agent 提報(建議w-serv-hapi修正.md)與 L6:useWaitToken=true 或建構中出錯時回傳 null,失敗處理對 null emit 後再拋 → 未處理之 rejection → Node 行程 exit 1.盤查同類另得三項:wsemi 之 waitFun 預設 attemptNum 200(timeInterval 100 即約 20 秒)後 reject,同樣走到對 null emit;等待途中 getToken 拋錯於 waitFun 之 setInterval async 回呼內成未處理之 rejection;等待期間無任何停止手段.對標:socket.io-client(`autoConnect:false` 延後連線、`disconnect()` 任何時刻可呼叫、重連次數預設 Infinity)、graphql-ws(`lazy`、`dispose()`).
 
@@ -154,7 +154,7 @@
 
 **規則**:伺服端之 emitError(含建構期暫存者之轉出;伺服端之 error 一律經此,含轉送之下層 error)與前端之 emitError,於派發當下外層事件物件無 error 監聽者時改經 wsemi 之 `getDiag` 出口輸出(預設只輸出固定標籤與安全摘要,`logDetail`／`funLog` 取細節,見 R16;2026-10-31 前為 `console.error('[w-serv-hapi]', maskDiagErr(err))`),否則以 `evEmit(ev, 'error', [err], optEmit)` 派發(`optEmit = { tag: 'w-serv-hapi', logDetail: get(opt, 'logDetail'), funLog: get(opt, 'funLog') }`,與 `diag` 同源〔使用端 opt〕,2026-11-01 起帶 `logDetail`／`funLog`,見 R16 規則 5);使用端 error 監聽器之同步拋錯由 evEmit 攔截並經 wsemi 之 `getDiag` 輸出通報(預設 `console.error('[wsemi w-serv-hapi] listener threw', { errType })`,不含拋出值;`logDetail:true` 輸出遮罩後細節;`funLog` 只交給它),不影響 ready 與 stop 之結果.
 
-**why**:①伺服端之派發點位於計時器(pmFlush)、啟動失敗之 catch、stop 之內,直接 `ev.emit` 時監聽器之拋錯在計時器即成 uncaughtException、在 catch 即成未處理之 rejection(2026-10-13 子行程實測:修正前兩情境皆以 exit 1 結束),在 stop 內則使其 promise reject 而違反「恆 resolve」.②無監聽者時(2026-10-14 審計 F14,裁示 H-a):本套件常駐之轉送監聽(`instWConverServer.on('error', emitError)`)使下層判定「有人在聽」——wsemi `evEmit` 對下層監聽器之拋錯改 emit error 而不印、w-serv-broadcast 與 w-sync-webdata 之 error 不再走其「無監聽者即 console.error」——再於外層 eventemitter3 無人聽時丟棄,下層本會印出之錯誤經本套件後靜默.改為無監聽者即 console.error,與 w-serv-broadcast、w-sync-webdata 之「失敗不可無聲」一致.原「與下游各層之派發政策一致」只對派發安全(evEmit)成立,對無監聽者之處置不成立(w-converhp、w-serv-webdata 為靜默),已更正.
+**why**:①伺服端之派發點位於計時器(pmFlush)、啟動失敗之 catch、stop 之內,直接 `ev.emit` 時監聽器之拋錯在計時器即成 uncaughtException、在 catch 即成未處理之 rejection(2026-10-13 子行程實測:修正前兩情境皆以 exit 1 結束),在 stop 內則使其 promise reject 而違反「恆 resolve」.②無監聽者時(2026-10-14 審計 F14,裁示 H-a):本套件常駐之轉送監聽(`instWConverServer.on('error', emitError)`)使下層判定「有人在聽」——wsemi `evEmit` 對下層監聽器之拋錯改 emit error 而不印、w-serv-broadcast 與 w-sync-webdata 之 error 不再走其「無監聽者即 console.error」——再於外層 eventemitter3 無人聽時丟棄,下層本會印出之錯誤經本套件後靜默.改為無監聽者即 console.error,與 w-serv-broadcast、w-sync-webdata 之「失敗不可無聲」一致.原「與下游各層之派發政策一致」只對派發安全(evEmit)成立,對無監聽者之處置不成立(w-conver-hapi、w-serv-webdata 為靜默),已更正.
 
 **盤點**:`rg -n "\.emit\('error'" src`(應無結果);`rg -n "evEmit\(|listenerCount\('error'\)" src`(伺服端、前端各 1 處 evEmit 與 1 處 listenerCount).
 
@@ -164,7 +164,7 @@
 
 **規則**:
 
-1. **前端**:停止須呼叫 clearBroadcast 與 clearSync 兩者.兩者皆呼叫後,本套件與下層自身之請求(w-serv-broadcast 之輪詢;w-serv-webdata 之取得函數清單、時間戳與同步表資料)不再送出,停止時在途者一併中止:不再重試、不再發出其各次嘗試失敗之 error、不再為其呼叫 getToken、不再撐住 Node 行程;伺服器已開始之處理照常完成而其結果忽略.中止由下層各自擁有(w-converhp 2.1.8 之 per-call `opt.signal`、w-serv-broadcast 1.1.9 之輪詢中止、w-serv-webdata 1.1.12 之 acSelf),本套件不另中止、不另包裝(R1 單一擁有);相依版本為其條件(package.json 已要求).
+1. **前端**:停止須呼叫 clearBroadcast 與 clearSync 兩者.兩者皆呼叫後,本套件與下層自身之請求(w-serv-broadcast 之輪詢;w-serv-webdata 之取得函數清單、時間戳與同步表資料)不再送出,停止時在途者一併中止:不再重試、不再發出其各次嘗試失敗之 error、不再為其呼叫 getToken、不再撐住 Node 行程;伺服器已開始之處理照常完成而其結果忽略.中止由下層各自擁有(w-conver-hapi 2.1.8 之 per-call `opt.signal`、w-serv-broadcast 1.1.9 之輪詢中止、w-serv-webdata 1.1.12 之 acSelf),本套件不另中止、不另包裝(R1 單一擁有);相依版本為其條件(package.json 已要求).
 2. **只呼叫其一**:只呼叫 clearSync 時輪詢照常、行程不結束;只呼叫 clearBroadcast 時 w-sync-webdata 照常,停止時在途之同步表請求被中止而由其發一則 `{msg:'can not get table data: <表>', err:'stopped by clearBroadcast or clearSync', tableName, timeTag}`.
 3. **伺服端 stop**:依序 clearBroadcast、clearSync(w-serv-webdata 伺服端規則 9),再 `server.stop()`(不帶參數).hapi 只等**連線**(閒置者立即 end,作用中者最多 5 秒後 destroy),不等也不中止應用處理(operOrm、kpFunExt)與上傳之合併 worker:連線已斷者 stop 即完成,處理續行並照常寫入副作用,行程待其完成.clearSync 補寫尚未落檔之時間戳,失敗發 error.stop 為終態:其後 ready 仍回原結果,勿以 getServer 所得實體重新 start(下游已釋放,只剩半個服務),再呼叫 stop 回傳同一 promise 而不再停;勿自行呼叫 getServer 所得 hapi 之 stop 或 getInstWConverServer 所得實體之 stop(並發時 hapi 於 stopping 階段拒絕,本套件 stop 發一則 `Cannot stop server while in stopping phase` 並提早 resolve).
 4. **順序**:宜先停止前端再停止伺服器;先停伺服器時,前端停止前之輪詢失敗皆發 error.
@@ -187,7 +187,7 @@
 | 刻意不套 | 理由(可挑戰) |
 |---|---|
 | 使用端經 getServerMethods 所取得函數($fapi)之呼叫 | w-serv-webdata 檔頭明載不受停止影響;停止後先前取得之函數仍可呼叫;連同中止須改變其語意(2026-10-14 裁示不立項 A2) |
-| 直接呼叫回傳物件之 execute、upload、download | w-converhp 之 per-call `opt.signal` 由使用端自帶;upload 合併輪詢於兩端停止後無上界(w-converhp 設計「持續至應用端接受為止」),JSDoc 載明須帶 signal |
+| 直接呼叫回傳物件之 execute、upload、download | w-conver-hapi 之 per-call `opt.signal` 由使用端自帶;upload 合併輪詢於兩端停止後無上界(w-conver-hapi 設計「持續至應用端接受為止」),JSDoc 載明須帶 signal |
 | 伺服端 stop 之 hapi timeout | 不開放參數(2026-10-14 裁示 F3 (a)) |
 | stop 後補發之 clientLeave、clientChange | w-serv-broadcast 以 1ms 計時器補發,可能晚於 stop 之 resolve;本套件不等待(依賴下層內部延遲,裁示 G-b,見 L10) |
 | 前端單一停止函數 | 不提供(裁示 D-b) |
@@ -198,7 +198,7 @@
 
 **規則**:
 
-1. 本套件不驗證 token,只於各關卡轉交使用方注入之函數:`verifyConn` 交 w-converhp,`getUserIdByToken`、`authorizeExec`、`sysFuncsPublic` 交 w-serv-webdata,皆原樣轉傳(R1).未注入時之預設為放行或無身分,使用方不得依賴預設.JSDoc 須載明:伺服端類別開頭、`getUserIdByToken`(「此即驗證身分之步驟,須完整驗證」,不可只解碼或只查 id,與 `verifyConn` 同等完整)、`sysFuncsPublic`、前端 `getToken`;README 載明〈Identity verification〉與〈Upgrade Notes〉.跨套件原則:`C:\opensrcOper\dspec\使用者身分驗證原則.md`.
+1. 本套件不驗證 token,只於各關卡轉交使用方注入之函數:`verifyConn` 交 w-conver-hapi,`getUserIdByToken`、`authorizeExec`、`sysFuncsPublic` 交 w-serv-webdata,皆原樣轉傳(R1).未注入時之預設為放行或無身分,使用方不得依賴預設.JSDoc 須載明:伺服端類別開頭、`getUserIdByToken`(「此即驗證身分之步驟,須完整驗證」,不可只解碼或只查 id,與 `verifyConn` 同等完整)、`sysFuncsPublic`、前端 `getToken`;README 載明〈Identity verification〉與〈Upgrade Notes〉.跨套件原則:`C:\opensrcOper\dspec\使用者身分驗證原則.md`.
 2. `sysFuncsPublic`(w-serv-webdata 1.1.16 起):未給(undefined、null)取下游預設——`[sys:getFuncList]`、`[sys:polling]`、`[sys:getTableTags]` 三者皆公開(相容既有前端元件);有給時原樣轉傳,無效由下游同步拋(R2).**本套件不另訂預設、不收緊、不檢核**:收緊之預設會使已發布之前端元件(輪詢不帶 token)即時同步失效,嚴格設定由使用方顯式為之.建議使用方於前端改用帶 token 之元件後顯式設為只公開 `['[sys:getFuncList]']`;未登入須能進登入頁者(如 w-web-sso)須列出確實需要者.
 3. 輪詢之身分與 clientId 綁定(下游規則,本套件 JSDoc 與 README 轉述;以 userId 計,同一使用者換另一枚 token 不受影響):同一前端連線(同一 clientId)中途換成他人身分之輪詢被拒,error 事件原因因情境而異——換成他人有效身分,或預設(三者公開)下無身分與有身分互換(匿名亦被綁定為空身分):`clientId belongs to another userId`,至舊綁定因該 clientId 逾時離線解除為止(實測約 9 秒;期間之表變更推播不補送);嚴格設定(未公開 `[sys:polling]`)下由有身分變無身分:先被關卡拒絕(`empty userId`),不進歸屬檢查,且之後仍被拒.換身分須重載頁面或重建前端連線.**測試不得以中途換 token 模擬「無權限」**——測到的是歸屬而非授權,無權限一律由 `authorizeExec` 之回應模擬,亦不得以放寬歸屬處理.
 4. `getUserIdByToken` 拋錯或 reject 一律拒絕(含列於 `sysFuncsPublic` 者,且先於是否公開之判定):一般呼叫回應其值並發 error 事件(該值本身);輪詢前端只見固定訊息 `[sys:polling] permission denied`,伺服端 error 事件為 `{ msg:'[sys:polling] verifyPolling error', err: 其值 }`.缺 `__sysToken__` 鍵之輪詢(已發布之舊前端元件)不反查、以無身分處理——故「輪詢每輪反查一次」只適用帶鍵者,JSDoc 與 README 已限定.
@@ -254,7 +254,7 @@
 
 1. w-serv-webdata 1.1.18 起之 `opt.logDetail`(布林,預設 false:診斷輸出只含固定標籤與不含資料值、使用者 id、token、錯誤原文之摘要;true 還原完整細節)、`opt.funLog(label, safe, detail)`(給予時診斷輸出只交給它而不寫 console)為只負責轉傳之選項(R1):伺服端 `{ ...opt, fpTableTags }`、前端 `{ ...opt, getToken, getServerMethods, recvData }` 整包轉傳,本套件不訂預設.憑證與 token 一律遮罩為 `***`(下游契約;w-serv-webdata 1.1.20 起經 wsemi 共用模組,原為 `[token]`,見 R15).
 2. 前端 `useWaitToken=true` 時 w-serv-webdata 延後至取得 token 才建構,故 `logDetail`(有給非 undefined、null 須為布林)與 `funLog`(有給須為函數)與四個回調函數同理由本套件先行檢核,拋 `invalid opt.logDetail`、`invalid opt.funLog`(不論 useWaitToken).未先行檢核時無效值晚於建構才以 error 事件出現,`unit-client-init` 之行為比對自下游前端 JSDoc 取選項名,新增選項即轉紅(2026-10-28 實際轉紅).
-3. JSDoc 兩端各列 `@param opt.logDetail`、`@param opt.funLog`,載明預設不含個資,並載明其涵蓋本套件與 w-serv-webdata 之診斷輸出、不涵蓋其他下層(w-converhp、w-serv-broadcast、w-sync-webdata)自身之輸出(2026-10-31 起:本套件自身之無監聽者 console 出口預設只輸出安全摘要,`logDetail`／`funLog` 取細節,見 R16;原僅涵蓋 w-serv-webdata,本套件出口以 `maskDiagErr` 遮罩,見 R15).
+3. JSDoc 兩端各列 `@param opt.logDetail`、`@param opt.funLog`,載明預設不含個資,並載明其涵蓋本套件與 w-serv-webdata 之診斷輸出、不涵蓋其他下層(w-conver-hapi、w-serv-broadcast、w-sync-webdata)自身之輸出(2026-10-31 起:本套件自身之無監聽者 console 出口預設只輸出安全摘要,`logDetail`／`funLog` 取細節,見 R16;原僅涵蓋 w-serv-webdata,本套件出口以 `maskDiagErr` 遮罩,見 R15).
 
 **why**:2026-10-28 w-serv-webdata 1.1.18 新增二選項(診斷輸出預設改為不含個資);本套件原即整包轉傳,選項自動到達下游,只需文件(`unit-optDoc` 轉紅提醒)、先行檢核(`unit-client-init` 轉紅提醒)與行為測試.下游之診斷輸出站:前端回調函數於停止後才拋錯(`[w-serv-webdata] callback error after stop`)、伺服端 `instWConverServer` 非有效物件(經本套件建構恆為物件,不會觸發).
 
@@ -280,7 +280,7 @@
 1. 本套件是**轉傳端**(設計 §1;非 14 份自製實作之一):無 `getDiag` 實例、無 `diag(label, safe, detail)` 站點、不宣告 `secrets`／`safeKeys`／`patterns`／`codes`／`types`／`nested`,也**不另寫任何遮罩**(無 `src/getDiag.mjs` 類檔案,亦不新增);`logDetail`、`funLog`、`onTrace` 整包轉傳 w-serv-webdata(R1、R14).`bare`／`method`／`isErr` 類舊參數、結果物件之逐筆 `err`:本套件皆無(N/A).
 2. 本套件**不持有靜態秘密**:token 為 `getToken` 之動態回傳值,由 w-serv-webdata 之 token 簿記住;故遮罩**不給秘密清單**,只套 wsemi 之通用憑證樣式(網址帳密、`password=`、`token=`、`Authorization`、`Bearer`),不含者原樣(身分不變).**不以近期取得之 token 作前端遮罩秘密**(曾擬 `tokenSeen`,棄用):前端 `getToken` 拋錯時恆無已取得之 token,唯一會作用之 `startSync` 之 catch 只見 w-serv-webdata 建構時之固定詞彙錯誤(`AbortController is not available` 等),套用秘密比對有「挖空後反推短 token」之風險(dspec D3:固定詞彙之 reject 不包).
 3. **console 出口一律 `maskDiagErr(err)`**:伺服端 `emitError`(無 error 監聽者時)與前端 `emitError`(無 error 監聽者時)各 1 處;所有 `emitError` 之呼叫(下層轉送、clearDownstream 之 catch、啟動失敗、stop 內 server.stop 之 catch;前端之 getToken 與 startSync)皆經此出口,不得另有繞過它直接 `console.error` 之站點.
-4. **交給使用端 error 監聽器之值**:伺服端**原樣**(轉送端不改下游之值;下游自負其遮罩——w-serv-webdata 1.1.20 已對自身所發之 error 經 `diag.err`;w-converhp 之同型出口另案).前端僅 **`getToken` 之拋出值與 reject 值**於 catch 站點(`checkToken`)先 `maskDiagErr`(使用端回調之外來值;`useWaitToken=false` 時由 w-serv-webdata 遮罩其拋錯,兩模式須一致);`startSync` 之例外(w-serv-webdata 建構時之固定詞彙錯誤)不遮罩.
+4. **交給使用端 error 監聽器之值**:伺服端**原樣**(轉送端不改下游之值;下游自負其遮罩——w-serv-webdata 1.1.20 已對自身所發之 error 經 `diag.err`;w-conver-hapi 之同型出口另案).前端僅 **`getToken` 之拋出值與 reject 值**於 catch 站點(`checkToken`)先 `maskDiagErr`(使用端回調之外來值;`useWaitToken=false` 時由 w-serv-webdata 遮罩其拋錯,兩模式須一致);`startSync` 之例外(w-serv-webdata 建構時之固定詞彙錯誤)不遮罩.
 5. 固定詞彙之同步拋錯(`invalid opt.X`、`invalid opt.getToken when opt.useWaitToken=true`)不經遮罩;`ready()` 之 reject 為 hapi 啟動錯誤之原值(R2:以原錯誤 reject),不經遮罩.
 6. 發現 wsemi 函數之缺陷依全域設定 §5.2 通報(`建議wsemi修正.md`),**不在本套件繞道**.
 
@@ -292,7 +292,7 @@
 |---|---|---|---|---|
 | `WServHapiServer.mjs:341` | console.error 出口(emitError,無監聽者) | 下層轉送、hapi 與本套件自發 | **包 `maskDiagErr`** | api-diaglog-mask:伺服端 console 出口 6 案、語料 T07／R01 |
 | `WServHapiServer.mjs:344` | evEmit 交監聽器 | 同上 | 不包(轉送端不改下游之值) | api-diaglog-mask:伺服端交給監聽器之值 1 案 |
-| `WServHapiServer.mjs:386` | 轉送監聽 `instWConverServer.on('error', emitError)` | w-converhp、w-serv-webdata(已遮)、w-serv-broadcast、w-sync-webdata 之 error | 不包,經 :341 出口 | 同上(`inst.emit('error', …)`) |
+| `WServHapiServer.mjs:386` | 轉送監聽 `instWConverServer.on('error', emitError)` | w-conver-hapi、w-serv-webdata(已遮)、w-serv-broadcast、w-sync-webdata 之 error | 不包,經 :341 出口 | 同上(`inst.emit('error', …)`) |
 | `WServHapiServer.mjs:434` | 建構期暫存之轉出 | 建構期下層 error | 不包,經 :341 出口 | api-error-listener(R3) |
 | `WServHapiServer.mjs:406` | clearDownstream 之 catch | w-serv-webdata 之 clearSync 等拋錯 | 不包,經 :341 出口 | api-diaglog-mask:clearDownstream 案 |
 | `WServHapiServer.mjs:487` | 啟動失敗 `pmStart.catch` | hapi／inert／路由衝突／listen 之錯誤 | 不包,經 :341 出口 | api-diaglog-mask:啟動失敗案(路由衝突訊息含 `password=`) |
@@ -334,7 +334,7 @@
 |---|---|---|---|---|
 | `WServHapiServer.mjs:344` | `diag(...)` 出口(emitError,無監聽者;唯一之 error 診斷出口) | 下層轉送、clearDownstream、啟動失敗、server.stop、建構期暫存之轉出 | **改**:預設只輸出標籤與 `{from,errType,errCode?}`;logDetail 輸出遮罩細節;funLog 取代 console | api-diaglog-console 伺服端 10 案(預設 7 案:Error、{msg,err}、字串、getUserIdByToken 真實路徑、clear 與 stop、start〔EADDRINUSE〕、建構期暫存;logDetail、funLog、有監聽者各 1 案);api-diaglog-mask(logDetail 細節之遮罩);api-error-listener(子行程 stderr:預設與 logDetail 兩種) |
 | `WServHapiServer.mjs:351`(原 :347) | `evEmit(ev, 'error', [err], optEmit)` 交監聽器 | 同上;監聽器同步拋錯時之通報(wsemi 輸出) | 交監聽器之值不改(轉送端不改下游之值;有監聽者不經 diag);**通報改**(2026-11-01,規則 5):帶 `optEmit`〔`tag`、`logDetail`、`funLog`〕 | api-diaglog-console:有監聽者案;api-diaglog-mask:交給監聽器之值;api-error-listener:伺服端 6 案(建構期、啟動失敗 × 預設／logDetail／funLog) |
-| `WServHapiServer.mjs:389-390` | 轉送監聽 `instWConverServer.on('error', …emitError(err, 'downstream'))` | w-converhp、w-serv-webdata、w-serv-broadcast、w-sync-webdata 之 error | **改**:帶來源別 `downstream` | api-diaglog-console(from 斷言) |
+| `WServHapiServer.mjs:389-390` | 轉送監聽 `instWConverServer.on('error', …emitError(err, 'downstream'))` | w-conver-hapi、w-serv-webdata、w-serv-broadcast、w-sync-webdata 之 error | **改**:帶來源別 `downstream` | api-diaglog-console(from 斷言) |
 | `WServHapiServer.mjs:411` | clearDownstream 之 catch → `emitError(err, 'clear')` | 下游清理之拋錯 | 改(來源別) | api-diaglog-console:clear 與 stop 案 |
 | `WServHapiServer.mjs:439` | 建構期暫存之轉出 `emitError(v.err, v.from)` | 建構期下層 error | 改(保留來源別) | api-diaglog-console:建構期暫存案;api-error-listener(R3) |
 | `WServHapiServer.mjs:492` | 啟動失敗 `emitError(err, 'start')` | hapi／inert／路由衝突／listen 之錯誤 | 改(來源別) | api-diaglog-console:start 案(EADDRINUSE 代碼);api-error-listener(路由衝突之子行程) |
@@ -361,7 +361,7 @@
 |---|---|---|
 | `test/api-diaglog-console.test.mjs` | R16:兩端無 error 監聽者時 console 出口預設只輸出 `'[w-serv-hapi] error'` 與 `{from,errType,errCode?}`(不含錯誤原文、getToken 拋出值、getUserIdByToken 拒絕值〔真實路徑〕、使用端自填之值);`logDetail:true` 輸出遮罩後之細節;`funLog` 只收 `(label, safe, detail)` 不寫 console;有 error 監聽者時不經出口、不呼叫 funLog、交監聽器之值依 R15 規則 4 | JSDoc 之 logDetail、funLog、@returns;R16 |
 | `test/api-diaglog-mask.test.mjs` | R15、R16:本套件細節出口(`logDetail:true` 之 console、`funLog` 之 detail)與自發 error 之遮罩接線——伺服端無監聽者時(下層轉送之 Error／{msg,err}、clearDownstream、server.stop、啟動失敗)細節遮罩憑證、細節為同類別副本(原物件不改);交給監聽器之值原樣;前端 getToken 拋出／reject 值遮罩、startSync 之例外不遮罩;共用語料 T07 經 4 條出口、R01 經前端監聽器、K09 與 P01 經 3 條細節出口;語料 wire 案例判定表(含 wsemi 1.9.33 新增之 A11、C14、U22) | JSDoc 之 funLog、@returns;R15、R16 |
-| `test/api-ontrace.test.mjs` | `opt.onTrace` 到達 w-serv-broadcast(伺服端 stop 事件、前端 start／request／result／stop 事件、事件凍結)、非函數時忽略、**不到達 w-converhp**(無 retry-wait 等) | JSDoc 之 onTrace;R1 |
+| `test/api-ontrace.test.mjs` | `opt.onTrace` 到達 w-serv-broadcast(伺服端 stop 事件、前端 start／request／result／stop 事件、事件凍結)、非函數時忽略、**不到達 w-conver-hapi**(無 retry-wait 等) | JSDoc 之 onTrace;R1 |
 | `test/api-exec.test.mjs` | 函數清單、select、kpFunExt 之 userId 首參、同步推送與不推送 | JSDoc 之 tableNamesExec、methodsExec、tableNamesSync、kpFunExt |
 | `test/api-authorize.test.mjs` | authorizeExec 擋在 operOrm 之前:放行、拒絕、非嚴格 true、reject 字串、空 userId、kpFunExt 不經授權、getUserIdByToken 拒絕 | JSDoc 之 authorizeExec、getUserIdByToken |
 | `test/api-sync-authorize.test.mjs` | 同步表之 select 被拒:前端發出帶表名與原拒絕值之 error、不呼叫 recvData;權限恢復後可再同步.無權限以授權函數之回應模擬(`denied` 旗標,token 與身分全程不變);不以中途換 token 模擬(輪詢之 clientId 歸屬會先擋下,R13 規則 3) | JSDoc 之 authorizeExec(轉述 w-serv-webdata 1.1.10 檔頭規則 4)、WServHapiClient 之 recvData |
@@ -369,7 +369,7 @@
 | `test/api-diaglog.test.mjs` | R14:`logDetail`、`funLog` 之轉傳——伺服端無效值同步拋錯、有效值不拋;前端(兩種 useWaitToken)預設只輸出標籤與摘要、`logDetail:true` 還原完整細節、`funLog` 取代 console,皆 token 遮罩 | JSDoc 之 logDetail、funLog |
 | `test/api-options.test.mjs` | R2–R6;前端於取得函數清單後停止、間隔 500ms 再停伺服器,行程於伺服器 stop 後 2 秒內結束(原 L3,為 R12 之 P6×W2 回歸);三種 process 監聽(含 import 前後之子行程);下游清理拋錯、時間戳補寫與補寫失敗(R4、R12) | JSDoc 之 useDbOrm、kpOrm、kpFunExt、apis、port、@returns(stop) |
 | `test/api-client-stop.test.mjs` | R12:經本套件前端(retryMain=3)於各在途點停止前端、立即停伺服器,停止後 error 0 則、重試訊息 0 行、getToken 0 次、行程於伺服器 stop 後 500ms 內結束;同步表 select 在途時伺服器 stop 不等該連線;$fapi 在途照常完成 | 兩端之 @returns(停止);R12 |
-| `test/api-cors.test.mjs` | 曝露 w-converhp 協定之四個標頭、允許與不允許之來源 | JSDoc 之 corsOrigins、w-converhp 之 serverHapi 契約 |
+| `test/api-cors.test.mjs` | 曝露 w-conver-hapi 協定之四個標頭、允許與不允許之來源 | JSDoc 之 corsOrigins、w-conver-hapi 之 serverHapi 契約 |
 | `test/api-table-tags.test.mjs` | fpTableTags 落點、舊名 fnTableTags 相容 | JSDoc 之 fpTableTags |
 | `test/unit-optDoc.test.mjs` | R1 之文件涵蓋(伺服端與前端) | R1 |
 | `test/unit-client-init.test.mjs` | 前端函數型選項及 logDetail、funLog 之同步拋錯(兩種 useWaitToken)、與 w-serv-webdata 前端檢核之行為比對、未給取預設、等待中以 clearBroadcast 或 clearSync 取消、等待逾 200 次仍持續、getToken 拋錯或 reject 一則 error 並停止、首次檢查之 error 送達 new 之後之監聽、promise 未結束不重疊呼叫且停止後其結果不作用;子行程:未給 getToken 同步拋錯無 rejection、等待中停止後行程自行結束 | WServHapiClient 之 JSDoc(useWaitToken、getToken、getServerMethods、recvData、各回調、@returns);R10 |
@@ -377,7 +377,7 @@
 | `test/api-error-listener.test.mjs` | error 監聽器同步拋錯時行程不崩潰(子行程):伺服端建構期 error 後照常 ready 與 stop、伺服端啟動失敗時 ready 照常 reject 且 stop 照常 resolve、前端等待期 getToken 拋錯——三端 × 三面向共 9 案:預設(stderr 含 `'[wsemi w-serv-hapi] listener threw'` 與 `errType: 'Error'`、**不含**監聽器拋出之原文)、`logDetail:true`(含遮罩後細節與原文)、`funLog`(通報只交給它、stderr 無標籤亦無原文;`test/tools/child-exit.mjs` 第 5 參數 `detail`／`funlog`、`child-client.mjs` 之 `listener-throw-detail`／`listener-throw-funlog` 模式)(R16 規則 5);未掛 error 監聽時以 `[w-serv-hapi]` 輸出至 stderr(子行程):伺服端之下層監聽器拋錯與自發之啟動失敗、前端自發之 getToken 拋錯——預設只含標籤與安全摘要(`from: 'downstream'`／`'start'`／`'getToken'`)、不含錯誤原文;給 `logDetail:true` 時含遮罩後之原文(R16) | 兩端之 @returns;R10 規則 5、R11、R16 |
 | `test/unit-ports.test.mjs` | R7 | R7 |
 | `test/api-exposure.test.mjs` | useInert、pathStaticFiles、corsOrigins 之值域:未給與 null 取預設、合法寫法、有給而無效同步拋且無殘留;corsOrigins 各值以各來源之預檢(通訊路由)與實際請求(apis 路由)之 ACAO 驗證 | JSDoc 之 useInert、pathStaticFiles、corsOrigins;R9 |
-| `test/api-verify-upload.test.mjs` | 本套件與 w-serv-webdata 皆不註冊 upload、download 監聽;未註冊時匿名切片上傳於寫入前被拒並發 error 事件;註冊後可寫入;verifyConn 非函數時建構期 error 於 ready 前送達且一律 permission denied | JSDoc 之 verifyConn(w-converhp 2.1.7 起三案皆為正式斷言,原 L4 之 pending 判定已移除) |
+| `test/api-verify-upload.test.mjs` | 本套件與 w-serv-webdata 皆不註冊 upload、download 監聽;未註冊時匿名切片上傳於寫入前被拒並發 error 事件;註冊後可寫入;verifyConn 非函數時建構期 error 於 ready 前送達且一律 permission denied | JSDoc 之 verifyConn(w-conver-hapi 2.1.7 起三案皆為正式斷言,原 L4 之 pending 判定已移除) |
 
 ## 變異驗證紀錄(2026-10-13)
 
@@ -426,7 +426,7 @@ R10 與 R11(2026-10-13,只跑對應之測試檔,每項後逐位元組還原並�
 | 首次檢查於建構子內同步進行 | 「getToken於首次檢查即同步拋錯…」 |
 | useWaitToken=true 時不等 token 即建立資料同步 | api-client-wait-token 2 案失敗後 HANG(雙重輪詢殘留) |
 | 伺服端自發之 error 直接 emit | api-error-listener 伺服端兩案 |
-| 前端轉傳 w-converhp 之選項改回本地預設 | 未做:等價變異(R1 之靜態證明) |
+| 前端轉傳 w-conver-hapi 之選項改回本地預設 | 未做:等價變異(R1 之靜態證明) |
 
 2026-10-14 審計重驗(src 副本+resolve hook,受追蹤檔不動):不呼叫 clearDownstream、clearBroadcast/clearSync 不取消等待、前端自發 error 直接 emit、不等 pmFlush、useInert 退回 true、port 不限 65535 六項,轉紅之測試皆與上列紀錄相符.
 
@@ -440,7 +440,7 @@ R6、R10 規則 5、R11(H-a)、R12(2026-10-14,變異以 `tmp/run02/run-mut2.mjs`
 | clearDownstream 不呼叫 clearSync | api-options「stop應釋放資料同步…」「stop時尚未落檔之時間戳應寫入檔案…」「時間戳落檔失敗時…」「下游之清理拋錯時…」 |
 | w-serv-webdata 換回 1.1.11(e0b26af) | api-client-stop「取得函數清單後立即停止…」「首次輪詢成功時…」「同步表之select在途時…」:各 4 則 error(ECONNRESET 或 socket hang up,後 3 則 ECONNREFUSED);其餘 3 案仍綠 |
 | w-serv-broadcast 換回 1.1.8(c298f91) | api-client-stop「伺服器不可達時…」「收到同步表資料後先停伺服器…」:各 3 則 ECONNREFUSED;其餘 4 案仍綠 |
-| import 以 w-converhp 2.1.7 建置之舊 dist(`test/tools/child-import.mjs dist/w-serv-hapi-server.umd.js`) | `AFTER … 3,0,0`(uncaughtExceptionMonitor 0→3);src 為 0,0,0 |
+| import 以 w-conver-hapi 2.1.7 建置之舊 dist(`test/tools/child-import.mjs dist/w-serv-hapi-server.umd.js`) | `AFTER … 3,0,0`(uncaughtExceptionMonitor 0→3);src 為 0,0,0 |
 
 R13(2026-10-24,`tmp/hapi-run01/run-mut.mjs` 於 `tmp/hapi-run01/mut` 之 src 與 test 副本逐一施變異,repo 之 src 與 test 不動;`--bail` 於首個失敗即停,對照 M00 不加 --bail;mocha 以 `spawnSync` 不經 shell、設 360 秒逾時;錨點容 CRLF;跑 `api-sys-funcs`、`api-sync-authorize`、`unit-optDoc` 三檔):
 
@@ -492,13 +492,13 @@ R14(2026-10-28,直接對 repo 之 src 逐一施變異後以 Edit 還原,還原�
 | M9 漏包站點:stop 內 server.stop 之 catch 繞過出口 | 被抓到:1 紅 |
 | M10 伺服端 onTrace 不到達下游 | 被抓到:`api-ontrace` 1 紅 |
 | M11 前端 onTrace 不到達下游 | 被抓到:1 紅 |
-| M12 誤轉交:前端 onTrace 另轉交 w-converhp | 被抓到:1 紅(負向案) |
+| M12 誤轉交:前端 onTrace 另轉交 w-conver-hapi | 被抓到:1 紅(負向案) |
 
 12/12 被抓到,0 倖存,0 INCONCLUSIVE;每項變異後還原並以位元組比對備份一致.「逐筆 err 未遮」一類變異:本套件無結果物件之逐筆 err(N/A).
 
 ### 2026-10-31(R16:console 出口預設只輸出安全摘要;腳本 `tmp/hapi/mutate.mjs`,一次取鎖,結果 `tmp/hapi/mutation-result.json`,結束已清)
 
-wsemi 1.9.33、w-serv-webdata 1.1.20、w-converhp 2.1.12.
+wsemi 1.9.33、w-serv-webdata 1.1.20、w-conver-hapi 2.1.12.
 
 修前紅(src 為 HEAD〔仍為 `maskDiagErr` 之 console 出口〕、新測試 `api-diaglog-console`):**16 案中 14 紅 2 綠**——14 紅涵蓋伺服端預設 7 案(Error、{msg,err}、字串、getUserIdByToken 真實路徑〔整個 Error 含 stack 與使用者識別被印出〕、clear 與 stop、start、建構期暫存)、logDetail 與 funLog 各 1 案、前端預設 3 案、logDetail 與 funLog 各 1 案;2 綠為「有 error 監聽者」案(伺服端、前端),行為本無差異,作釘住之用.`api-diaglog-mask` 與 `api-error-listener` 之舊斷言於修後轉紅(舊版之 console 引數形狀與原文),已依新規格改寫.
 
@@ -527,7 +527,7 @@ wsemi 1.9.33、w-serv-webdata 1.1.20、w-converhp 2.1.12.
 
 ### 2026-11-01(R16 規則 5:error 監聽器拋錯之通報受 `logDetail`／`funLog` 控制;hapi234;腳本 `tmp/hapi234/{probe-stderr,mutate-full}.mjs`,一次取鎖,結束已清)
 
-wsemi 1.9.36、w-serv-webdata 1.1.21、w-converhp 2.1.13.變異在複本(`tmp/hapi234/mut`)上進行,repo 之 src 不動;複本每項後還原,結束核對兩檔與現行 src 逐字相同.
+wsemi 1.9.36、w-serv-webdata 1.1.21、w-conver-hapi 2.1.13.變異在複本(`tmp/hapi234/mut`)上進行,repo 之 src 不動;複本每項後還原,結束核對兩檔與現行 src 逐字相同.
 
 修前:HEAD 之原 `api-error-listener`(3 案斷言 stderr 含 `listener-err`)對 HEAD 之 src **7 案中 3 紅**(`[exited, code, includes]` 實得 `[true, 0, false]`,與主控盤查相同形狀);新測試(9 案)對 HEAD 之 src **13 案中 6 紅**(logDetail 3、funLog 3;預設 3 案在 HEAD 即綠,因 HEAD 已帶 `tag`).HEAD 實跑 stderr:三端、三面向(預設／`logDetail:true`／`funLog`)**皆只有** `[wsemi w-serv-hapi] listener threw { errType: 'Error' }`——給了 `logDetail:true` 或 `funLog` 仍不受控,即規則 5 所指之不一致.修後 13 案全綠.
 
@@ -552,16 +552,16 @@ wsemi 1.9.36、w-serv-webdata 1.1.21、w-converhp 2.1.13.變異在複本(`tmp/ha
 
 - **L2(設計事實)**:同步表之 select 須對所有連線者放行;被拒之前端取不到該表資料(既有資料維持不變),每次重抓皆發出 error.依 w-serv-webdata 1.1.10 檔頭規則 4,本套件 JSDoc 之 authorizeExec 已註明,`test/api-sync-authorize.test.mjs` 驗證.(1.1.8 時為「該表被清空且無 error」,1.1.10 改為現行為.)
 - **已解除**:L1(同步層設定錯誤拋錯後殘留 kpOrm 監聽與時間戳檔)與 L5(`stop()` 後 kpOrm 監聽仍在)於 w-serv-webdata 1.1.10 修正(設定檢核先於建構、clearSync 包裝移除監聽),原 pending 測試已改為正式測試.
-- **已解除(2026-10-13)**:L3(w-serv-broadcast 1.1.6 之伺服端在線偵測於 stop 後最長約 10 秒才清除)於 w-serv-broadcast 1.1.7 修正(clearBroadcast 一併 `ea.clear()`),實測 stop 後 1ms 結束,`test/api-options.test.mjs` 新增回歸案.L4(w-converhp 2.1.6 之上傳管線不檢查 upload 監聽、verifyConn 非函數放行)於 w-converhp 2.1.7 修正,`test/api-verify-upload.test.mjs` 之 pending 判定已移除.L6(前端 useWaitToken=true 時回傳 null)由本套件修正,見 R10.
-- **已解除(2026-10-14)**:L7(w-converhp 2.1.7 之 worker 產物 import 即註冊 3 個 `uncaughtExceptionMonitor`)於 w-converhp 2.1.8 解除:其 src 與以其暫存建置之本套件 dist 皆 0 個(import → ready → 切片上傳 → stop 全程);受追蹤之舊 dist 仍 3 個,由發布流程重建,R6 之子行程測試守住 src.L8(前端停止不中止進行中之流程)於 w-serv-broadcast 1.1.9(中止在途之輪詢)與 w-serv-webdata 1.1.12(中止自身在途之請求)解除;使用端之 $fapi 與直接呼叫者依設計不中止(R12 刻意不套).歸因實測:先停前端後立即停伺服器(retryMain=3)停止後之 error,webdata 1.1.10 為 5 則、1.1.11 為 4 則、1.1.12 為 0 則;broadcast 1.1.8 → 1.1.9 改善「輪詢在途或重試退避中停止」(3 則 → 0 則).
-- **L9(設計事實,2026-10-14 裁示 E1)**:w-serv-webdata 之設定錯誤或其建構期執行期異常(如 genTag 拋錯)於本套件建構子同步拋出時,pathUploadTemp 資料夾已由先建構之 w-converhp 建立而殘留(空資料夾);kpOrm 監聽、時間戳檔無殘留,行程照常結束.自用選項與 hapi 之設定錯誤檢核早於 w-converhp 之建構,無殘留(R9).不在本套件回收:須知 w-converhp 之預設路徑,違反 R1 單一擁有;w-serv-webdata 之 `parseOpt` 未匯出.
+- **已解除(2026-10-13)**:L3(w-serv-broadcast 1.1.6 之伺服端在線偵測於 stop 後最長約 10 秒才清除)於 w-serv-broadcast 1.1.7 修正(clearBroadcast 一併 `ea.clear()`),實測 stop 後 1ms 結束,`test/api-options.test.mjs` 新增回歸案.L4(w-conver-hapi 2.1.6 之上傳管線不檢查 upload 監聽、verifyConn 非函數放行)於 w-conver-hapi 2.1.7 修正,`test/api-verify-upload.test.mjs` 之 pending 判定已移除.L6(前端 useWaitToken=true 時回傳 null)由本套件修正,見 R10.
+- **已解除(2026-10-14)**:L7(w-conver-hapi 2.1.7 之 worker 產物 import 即註冊 3 個 `uncaughtExceptionMonitor`)於 w-conver-hapi 2.1.8 解除:其 src 與以其暫存建置之本套件 dist 皆 0 個(import → ready → 切片上傳 → stop 全程);受追蹤之舊 dist 仍 3 個,由發布流程重建,R6 之子行程測試守住 src.L8(前端停止不中止進行中之流程)於 w-serv-broadcast 1.1.9(中止在途之輪詢)與 w-serv-webdata 1.1.12(中止自身在途之請求)解除;使用端之 $fapi 與直接呼叫者依設計不中止(R12 刻意不套).歸因實測:先停前端後立即停伺服器(retryMain=3)停止後之 error,webdata 1.1.10 為 5 則、1.1.11 為 4 則、1.1.12 為 0 則;broadcast 1.1.8 → 1.1.9 改善「輪詢在途或重試退避中停止」(3 則 → 0 則).
+- **L9(設計事實,2026-10-14 裁示 E1)**:w-serv-webdata 之設定錯誤或其建構期執行期異常(如 genTag 拋錯)於本套件建構子同步拋出時,pathUploadTemp 資料夾已由先建構之 w-conver-hapi 建立而殘留(空資料夾);kpOrm 監聽、時間戳檔無殘留,行程照常結束.自用選項與 hapi 之設定錯誤檢核早於 w-conver-hapi 之建構,無殘留(R9).不在本套件回收:須知 w-conver-hapi 之預設路徑,違反 R1 單一擁有;w-serv-webdata 之 `parseOpt` 未匯出.
 - **L10(設計事實,裁示 G-b)**:伺服端 stop 之 promise resolve 後,仍可能收到 w-serv-broadcast 對已進入之前端補發之 clientLeave 與 clientChange(其以 1ms 計時器派發),本套件之 clientChange 監聽(useShowLog)因此於 stop 後才印「now clients: 0」.2026-10-14 實測 5/5.
 - **L11(設計事實,裁示 F-b)**:執行環境無 AbortController 時(w-serv-broadcast 1.1.9、w-serv-webdata 1.1.12 之建構檢核),useWaitToken=false 建構即同步拋 `AbortController is not available`,true 則取得 token 後發一則同訊息之 error 且不建立資料同步.實際支援之環境(Chrome 66、Firefox 57、Safari 11.1、Node 14.17 以上)皆具備.
 - **L12(設計事實)**:前端停止後先前取得之 $fapi 仍可呼叫;建立資料同步後 token 失效(登出)不回到等待,輪詢與請求持續失敗並發 error,請停止後另建新實體;回傳物件上下層所掛之其他函數(如 w-sync-webdata 之 pollingTableTags,於本系統恆失敗)非本套件契約;同一行程多實例須給不同之 fpTableTags 與 pathUploadTemp.皆載於 JSDoc.
 
 - **L13(設計事實,下游規則,2026-10-24)**:輪詢之身分與 clientId 綁定——同一前端連線(同一 clientId)中途改以他人身分(含預設下無身分與有身分互換)輪詢被拒(error 事件 `clientId belongs to another userId`;嚴格設定下由有身分變無身分則為 `empty userId`,見 R13 規則 3),被拒之輪詢不刷新在線身分,至舊綁定因該 clientId 逾時離線(w-serv-broadcast 在線逾時約 10 秒)解除;期間之表變更推播不補送.實測(w-serv-webdata 1.1.16 + w-serv-broadcast 1.1.12,只公開 `[sys:getFuncList]`,換身分後):第 1 至 5 次輪詢被拒(0.5、2.5、4.5、6.5、8.5 秒),其後放行,20 秒時之變更送達;換身分當時(1.5 秒)之變更 30 秒內未送達.換身分須重載頁面或重建前端連線,載於 JSDoc(sysFuncsPublic、前端 getToken)與 README.
 - **L14(設計事實)**:`sysFuncsPublic` 預設三者皆公開(相容),故未顯式設定之部署,無身分者仍可取得函數名稱清單、同步表時間戳並取走自己 clientId 之廣播;嚴格設定由使用方於前端改用帶 token 之元件後顯式為之(JSDoc、README、R13).本套件不訂預設(R1).
-- **L15(已解除,2026-10-30;原待裁示,2026-10-28)**:主控以排程第 161 項裁示改經 wsemi 共用模組:2 處無監聽者之 `console.error` 現經 `maskDiagErr` 遮罩憑證樣式(R15,站點全集與處置見該節);仍存之限制:本套件不持有秘密,不認識之裸字串密碼與 token 不在保證內,錯誤原文與資料值仍可能出現(宜掛 error 監聽);w-converhp 之同型出口(`verifyConn error for apiType[…]`、`listener of event[…] error`)另案.下文為解除前之盤點:`logDetail`、`funLog` 只涵蓋 w-serv-webdata 自身之診斷輸出;本套件自身之 console 輸出站全集 6 處(`rg -n "console\.(log|error)\(" src/*.mjs`),其中 2 處於無 error 監聽者時以 `console.error('[w-serv-hapi]', err)` **原樣輸出 error 事件值**,不經 `logDetail`、`funLog`:`src/WServHapiServer.mjs:337`(伺服端:hapi 之 Error〔啟動失敗、路由衝突,無個資〕,及下層轉送者——w-converhp 之訊息字串〔如 `verifyConn error for apiType[…]: <使用端錯誤訊息>`、`listener of event[…] error: …`〕、w-serv-broadcast 與 w-sync-webdata 之 `{msg, err}`〔可能含 `getUserIdByToken` 之原拒絕值〕)與 `src/WServHapiClient.mjs:319`(前端:`getToken` 之拋出值,可能夾帶 token;下層 `{msg, err}`)——內容視使用端函數之錯誤訊息而定,可能含 token、使用者 id、錯誤原文,且**本套件不遮罩**.其餘 4 處不含個資:`WServHapiServer.mjs:387`(連線數)、`:475`(伺服器 uri)、`WServHapiClient.mjs:366`、`:391`(固定文字 `waiting token...`、`get token`;`useShowLog` 控制).JSDoc 已載明此範圍與「宜掛 error 監聽」.是否改經 `logDetail`／`funLog` 出口(預設只輸出摘要)由主控裁示;下游 README 亦明訂此類輸出不在其涵蓋(使用端應對回傳之事件物件掛 error 監聽,且監聽器不可拋錯).**2026-10-31(排程第 158 項,R16)**:其中「不遮使用者識別與使用端自填之值」之殘餘風險改以預設只輸出安全摘要處理——console 出口預設只輸出 `'[w-serv-hapi] error'` 與 `{from,errType,errCode?}`,`logDetail`／`funLog` 取遮罩後之細節(上述兩站與 4 處 `useShowLog` 資訊行之處置全表見 R16).
+- **L15(已解除,2026-10-30;原待裁示,2026-10-28)**:主控以排程第 161 項裁示改經 wsemi 共用模組:2 處無監聽者之 `console.error` 現經 `maskDiagErr` 遮罩憑證樣式(R15,站點全集與處置見該節);仍存之限制:本套件不持有秘密,不認識之裸字串密碼與 token 不在保證內,錯誤原文與資料值仍可能出現(宜掛 error 監聽);w-conver-hapi 之同型出口(`verifyConn error for apiType[…]`、`listener of event[…] error`)另案.下文為解除前之盤點:`logDetail`、`funLog` 只涵蓋 w-serv-webdata 自身之診斷輸出;本套件自身之 console 輸出站全集 6 處(`rg -n "console\.(log|error)\(" src/*.mjs`),其中 2 處於無 error 監聽者時以 `console.error('[w-serv-hapi]', err)` **原樣輸出 error 事件值**,不經 `logDetail`、`funLog`:`src/WServHapiServer.mjs:337`(伺服端:hapi 之 Error〔啟動失敗、路由衝突,無個資〕,及下層轉送者——w-conver-hapi 之訊息字串〔如 `verifyConn error for apiType[…]: <使用端錯誤訊息>`、`listener of event[…] error: …`〕、w-serv-broadcast 與 w-sync-webdata 之 `{msg, err}`〔可能含 `getUserIdByToken` 之原拒絕值〕)與 `src/WServHapiClient.mjs:319`(前端:`getToken` 之拋出值,可能夾帶 token;下層 `{msg, err}`)——內容視使用端函數之錯誤訊息而定,可能含 token、使用者 id、錯誤原文,且**本套件不遮罩**.其餘 4 處不含個資:`WServHapiServer.mjs:387`(連線數)、`:475`(伺服器 uri)、`WServHapiClient.mjs:366`、`:391`(固定文字 `waiting token...`、`get token`;`useShowLog` 控制).JSDoc 已載明此範圍與「宜掛 error 監聽」.是否改經 `logDetail`／`funLog` 出口(預設只輸出摘要)由主控裁示;下游 README 亦明訂此類輸出不在其涵蓋(使用端應對回傳之事件物件掛 error 監聽,且監聽器不可拋錯).**2026-10-31(排程第 158 項,R16)**:其中「不遮使用者識別與使用端自填之值」之殘餘風險改以預設只輸出安全摘要處理——console 出口預設只輸出 `'[w-serv-hapi] error'` 與 `{from,errType,errCode?}`,`logDetail`／`funLog` 取遮罩後之細節(上述兩站與 4 處 `useShowLog` 資訊行之處置全表見 R16).
 
 ## 破壞性變更紀錄
 
@@ -572,13 +572,13 @@ wsemi 1.9.36、w-serv-webdata 1.1.21、w-converhp 2.1.13.變異在複本(`tmp/ha
 - 受影響之下游(依賴 w-serv-hapi):w-web-sso、w-web-api、w-web-task、w-web-perm 等——升版後日誌之 `[w-serv-hapi]` 行不再含錯誤原文;其日誌過濾或測試若比對該行之訊息文字須改為掛 error 監聽或給 `logDetail:true`／`funLog`(盤點時未見比對之者,依賴升版後由主控連動檢視).
 - 測試:新增 `test/api-diaglog-console.test.mjs`(port 2 個);`api-diaglog-mask` 之 console 出口案改給 `logDetail:true` 並補 funLog 路徑、K09、P01 與 WIRE 表(A11、C14、U22);`api-error-listener` 之子行程案改為預設只含摘要並新增 `logDetail` 兩案.文件:兩端 JSDoc(logDetail、funLog、@returns、useWaitToken)、README〈Diagnostic output〉〈Breaking changes〉.
 
-**2026-10-30(因應 wsemi 1.9.31 共用診斷模組、w-serv-webdata 1.1.19–1.1.20、w-converhp 2.1.12;不留舊版相容)**
+**2026-10-30(因應 wsemi 1.9.31 共用診斷模組、w-serv-webdata 1.1.19–1.1.20、w-conver-hapi 2.1.12;不留舊版相容)**
 
-- 依賴:w-serv-webdata 下限升為 `^1.1.20`、w-converhp `^2.1.12`、wsemi `^1.9.31`(devDependencies:w-orm-lowdb `^1.0.40`).
+- 依賴:w-serv-webdata 下限升為 `^1.1.20`、w-conver-hapi `^2.1.12`、wsemi `^1.9.31`(devDependencies:w-orm-lowdb `^1.0.40`).
 - **遮罩字樣 `[token]` → `***`**(下游 w-serv-webdata 1.1.20;`funLog` 之 detail、`logDetail` 之輸出);遮罩範圍擴及網址帳密、`password`／`Authorization`／`Bearer` 等憑證,長度不足 4 字元之 token 不遮.
 - **對外錯誤值遮罩(下游)**:w-serv-webdata 之 error 事件、前端請求之 reject 值、回給遠端之 `{ state:'error', msg }` 含憑證或近期 token 者改為遮罩後之副本,不含者原樣.經本套件到達使用端.
 - **本套件**:無 error 監聽者時之 `console.error('[w-serv-hapi]', …)` 輸出改經 `maskDiagErr`(原樣輸出);前端 `useWaitToken=true` 時 `getToken` 之拋出／reject 值含憑證樣式者,error 事件收到遮罩後之副本(同類別,原物件不改;不含者同一物件)(R15).
-- 新選項 `onTrace` 經整包轉傳到達 w-serv-webdata(再到 w-serv-broadcast),不轉交 w-converhp.
+- 新選項 `onTrace` 經整包轉傳到達 w-serv-webdata(再到 w-serv-broadcast),不轉交 w-conver-hapi.
 - 測試:新增 `test/api-diaglog-mask.test.mjs`(port 2 個)、`test/api-ontrace.test.mjs`(port 1 個);`api-diaglog` 之遮罩字樣斷言改 `***`.文件:兩端 JSDoc 改 `***` 字樣、補 `opt.onTrace`;README 新增〈Diagnostic output〉〈Breaking changes〉.
 - 受影響之下游(依賴 w-serv-hapi `^1.1.10`):w-web-sso、w-web-api、w-web-task、w-web-perm——升版後其日誌之 `[w-serv-hapi]` 行不再含原始憑證樣式;其測試若比對 `[token]` 字樣或 error 事件原文須檢視(盤點時未見).
 
@@ -601,11 +601,11 @@ wsemi 1.9.36、w-serv-webdata 1.1.21、w-converhp 2.1.13.變異在複本(`tmp/ha
 - `useDbOrm` 未給時由開啟改為關閉:前端呼叫表操作得 `invalid func[tabX.select]`;非布林值一律視為關閉(原本非布林視為開啟).
 - `useDbOrm` 為 true 時 `authorizeExec` 必填(預設拒絕,回傳嚴格等於 true 才放行).
 - 設定錯誤由 error 事件(伺服器不啟動、行程存活)改為建構時同步拋出.
-- apis 與通訊路由衝突:由「w-converhp 路由靜默掛不上、伺服器照常啟動」改為「不啟動、ready reject、發 error」.
+- apis 與通訊路由衝突:由「w-conver-hapi 路由靜默掛不上、伺服器照常啟動」改為「不啟動、ready reject、發 error」.
 - port 非法值一律取 8080(原本 -1 於建構拋錯、70000 至啟動才失敗).
 - 新增 `ready()`、`stop()`;`getServer()`、`getInstWConverServer()` 立即回傳,不保證已啟動.
 - 移除 process 層 `unhandledRejection`/`uncaughtException` 監聽:行程之未捕捉例外改依 Node 預設處置(印出並終止);原本被本套件攔下,只印 log 並發 error 事件,行程繼續存活.
-- pathUploadTemp 改由 w-converhp 建立(本套件不再自建);corsOrigins 不再轉傳 w-converhp(皆無行為差異).
+- pathUploadTemp 改由 w-conver-hapi 建立(本套件不再自建);corsOrigins 不再轉傳 w-conver-hapi(皆無行為差異).
 
 **2026-10-13(因應 w-serv-webdata 1.1.8,皆為下游規則,本套件原樣繼承)**
 
@@ -627,19 +627,19 @@ wsemi 1.9.36、w-serv-webdata 1.1.21、w-converhp 2.1.13.變異在複本(`tmp/ha
 - useInert 有給但非布林值(如 `'false'`、`0`、`1`)由「視為 true 而公開靜態檔」改為建構即同步拋 `invalid opt.useInert`.
 - pathStaticFiles 有給但非非空字串由「改用 `'dist'`」改為建構即同步拋 `invalid opt.pathStaticFiles`,不論 useInert.
 - corsOrigins:`false`、`''`、`[]`、`['']` 由「允許 http://localhost」改為停用跨域;單一字串(含 `'*'`)由「忽略而允許 http://localhost」改為視為只含該網域之陣列;`[null]` 由「允許 http://localhost」改為由 hapi 拋錯(同 `[123]`);含空字串之陣列先剔除空字串(`['*', '']` 由 hapi 拋錯改為允許全部);其他型別(true、數值、物件、函數)由「允許 http://localhost」改為建構即同步拋 `invalid opt.corsOrigins`.
-- JSDoc 之 verifyConn 改依 w-converhp 修正後之行為(切片上傳須於 getInstWConverServer 所得實體註冊 upload 監聽;有給而非函數時一律拒絕並發 error 事件);實際生效待升級 w-converhp(L4).
+- JSDoc 之 verifyConn 改依 w-conver-hapi 修正後之行為(切片上傳須於 getInstWConverServer 所得實體註冊 upload 監聽;有給而非函數時一律拒絕並發 error 事件);實際生效待升級 w-conver-hapi(L4).
 
-**2026-10-13(前端之建構與停止 R10、自發 error 之派發 R11;因應 w-converhp 2.1.7、w-serv-broadcast 1.1.7、w-package-tools 1.1.17)**
+**2026-10-13(前端之建構與停止 R10、自發 error 之派發 R11;因應 w-conver-hapi 2.1.7、w-serv-broadcast 1.1.7、w-package-tools 1.1.17)**
 
 - 前端 useWaitToken=true:由「回傳 null(無法監聽、無法停止),約 20 秒未取得 token 即使行程崩潰」改為回傳事件物件、不設等待上限,等待期間可以 clearBroadcast 或 clearSync 取消;getToken 拋錯或 reject 由「行程崩潰」改為發一則 error 事件並停止等待;首次呼叫 getToken 由建構子內改為建構子回傳後.
 - 前端設定錯誤改為建構時同步拋出(不論 useWaitToken):getToken、getServerMethods、recvData 有給而非函數(原靜默改用預設);四個回調函數有給而非函數(原為 error 事件且不建立資料同步);useWaitToken=true 而未給 getToken(原回傳 null 後崩潰).
-- 前端轉傳 w-converhp 之選項改為原樣轉傳(最終值零差異);轉傳 w-serv-webdata 之選項由逐項列舉改為整包轉傳.
+- 前端轉傳 w-conver-hapi 之選項改為原樣轉傳(最終值零差異);轉傳 w-serv-webdata 之選項由逐項列舉改為整包轉傳.
 - 伺服端與前端:error 監聽器之同步拋錯不再使行程崩潰,改以 console.error 輸出;伺服端 stop 於此情形仍 resolve.
-- 依賴:w-converhp ^2.1.7(upload 監聽檢查、verifyConn 非函數一律拒絕自此生效)、wsemi ^1.9.14;devDependency w-package-tools ^1.1.17.w-serv-broadcast 1.1.7(經 w-serv-webdata)之 error 事件內容改為 `{ msg, err }`(輪詢失敗為 `{ msg: '[sys:polling] error', err }`).
+- 依賴:w-conver-hapi ^2.1.7(upload 監聽檢查、verifyConn 非函數一律拒絕自此生效)、wsemi ^1.9.14;devDependency w-package-tools ^1.1.17.w-serv-broadcast 1.1.7(經 w-serv-webdata)之 error 事件內容改為 `{ msg, err }`(輪詢失敗為 `{ msg: '[sys:polling] error', err }`).
 
-**2026-10-14(停止之範圍 R12、無監聽者之 error R10/R11;因應 w-converhp 2.1.8–2.1.9、w-serv-broadcast 1.1.9、w-serv-webdata 1.1.12)**
+**2026-10-14(停止之範圍 R12、無監聽者之 error R10/R11;因應 w-conver-hapi 2.1.8–2.1.9、w-serv-broadcast 1.1.9、w-serv-webdata 1.1.12)**
 
 - 未監聽 error 時改以 console.error 輸出(前綴 `[w-serv-hapi]`):伺服端之 error 一律經本套件轉送,含下層者(原靜默——本套件之轉送監聽使 w-serv-broadcast、w-sync-webdata 原本之 console.error 失效);前端為本套件自發者(原靜默),同一物件上下層之 error 依其自身之政策.
 - 前端停止(兩者皆呼叫)後,本套件與下層自身之在途請求一併中止:不再重試、不再發其 error、不再呼叫 getToken、不撐住行程(原:webdata 1.1.11 下仍重試並逐次發 error,retryMain=3 時約 6 秒);只呼叫 clearBroadcast 而同步表請求在途時,改由 w-sync-webdata 發一則帶表名之 error(原 0 則).行為由下層提供,本套件程式未改.
-- 依賴:w-converhp ^2.1.9(per-call `opt.signal`;結局不以外來值之形狀判定;下載須帶 Content-Disposition,本套件伺服端已曝露)、w-serv-webdata ^1.1.12(要求 w-serv-broadcast ^1.1.9;前端之建構另要求 AbortController,見 L11).
+- 依賴:w-conver-hapi ^2.1.9(per-call `opt.signal`;結局不以外來值之形狀判定;下載須帶 Content-Disposition,本套件伺服端已曝露)、w-serv-webdata ^1.1.12(要求 w-serv-broadcast ^1.1.9;前端之建構另要求 AbortController,見 L11).
 - JSDoc 補述停止之範圍與順序(R12)、伺服端 stop 只等連線不等應用處理與 worker、stop 為終態、error 之形狀與無監聽者之處置、useShowLog 只控制本套件自身之輸出;範例與 README 末尾補停止之寫法.

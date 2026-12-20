@@ -116,7 +116,7 @@ else if (mode === 'polled-stop') {
     })
 }
 else if (mode === 'listener-throw-ctor') {
-    //pathUploadTemp置於一般檔案之下, 使w-converhp建構時無法建立資料夾而以建構期之error通知
+    //pathUploadTemp置於一般檔案之下, 使w-conver-hapi建構時無法建立資料夾而以建構期之error通知
     let fp = `${fd}/file`
     fs.writeFileSync(fp, 'x', 'utf8')
     let wsrv = new WServHapiServer({ ...base, ...optLogOf(process.argv[5]), pathUploadTemp: `${fp}/sub` })
