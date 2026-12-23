@@ -16,7 +16,7 @@
 |---|---|---|
 | port、corsOrigins、useInert、pathStaticFiles、apis、useShowLog | 本套件自用 | 已套:本地預設與檢核;有給而無效之處置見 R9(corsOrigins、useInert、pathStaticFiles 同步拋錯;port 依 R5 取預設;apis、useShowLog 取預設) |
 | fpTableTags(含舊名 fnTableTags) | 本套件處理舊名相容後轉傳 | 刻意:舊名相容須在本套件 |
-| apiName、pathUploadTemp、tokenType、sizeSlice、sizeMsg、verifyConn、delayForSlice | 轉傳 w-conver-hapi | 已套:原樣轉傳(2026-10-13 兩名審查者以 22–23 個邊界值實測與原本之本地預檢最終值零差異) |
+| apiName、pathUploadTemp、tokenType、sizeSlice、sizeMsg、verifyConn、delayForSlice | 轉傳 w-conver-hapi | 已套:原樣轉傳(2026-10-13 兩名審查者以 22–23 個邊界值實測與原本之本地預檢最終值零差異;w-conver-hapi 2.1.86 起 `pathUploadTemp` 給了而無效者不再取預設,改為不建夾、一則 error 事件、切片上傳一律拒絕) |
 | w-serv-webdata 之全部選項 | 轉傳 w-serv-webdata | 已套:`{ ...opt, fpTableTags }` 整包轉傳(含 1.1.16 起之 `sysFuncsPublic`:預設與檢核由下游單一擁有,本套件不訂,見 R13;1.1.18 起之 `logDetail`、`funLog`,見 R14) |
 | corsOrigins → w-conver-hapi | 不轉傳 | 刻意:w-conver-hapi 只於自建伺服器時使用,serverHapi 模式下為死傳 |
 | `src/WServHapiClient.mjs` 之 url、apiName、tokenType、sizeSlice、timeout、retryMain、retryUpload、retryDownload | 轉傳 w-conver-hapi 前端 | 已套(2026-10-13):原樣轉傳.零差異由靜態控制流證明:各選項 w-conver-hapi 之有效集合皆為原本地有效集合之子集(同一謂詞,或另加 `useLimitSafe`、`<= maxTimer`、上限截斷),且預設值相同,故對任一輸入 v,w-conver-hapi(本地(v)) = w-conver-hapi(v) |
