@@ -6,7 +6,7 @@ let { portOf, reserved } = wPorts
 
 
 /**
- * 驗證前端停止之範圍(CLAUDE_rulebook.md之R12)
+ * 驗證前端停止之範圍(規則帳本R12)
  *
  * 規格來源:
  * - WServHapiClient之@returns「停止時呼叫其clearBroadcast與clearSync，兩者皆須呼叫…兩者皆呼叫後不再送出本套件與下層自身之請求(輪詢、取得函數清單、時間戳與同步表資料)，
@@ -24,7 +24,7 @@ describe('api-client-stop', function() {
     async function runStopChild(mode, port, name) {
         let fd = useTempFolder(`client-stop-${name}`)
         try {
-            let r = await runChild(['test/tools/child-exit.mjs', mode, String(port), fd], { timeout: 20000 })
+            let r = await runChild(['test/tools/child-exit.mjs', mode, String(port), fd])
             let lines = r.out.split(/\r?\n/)
             let iStop = lines.indexOf('CLIENT-STOP')
             let linesAfter = iStop >= 0 ? lines.slice(iStop + 1) : []

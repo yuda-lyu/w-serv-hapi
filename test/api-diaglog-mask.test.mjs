@@ -14,7 +14,7 @@ let { cases, mkCtx, verify } = diagCases
  * 驗證本套件自身之診斷輸出(console出口與funLog之細節)與自發error之遮罩接線(規則帳本R15、R16; 診斷輸出與遮罩由wsemi單一擁有, 規格為主控dspec〈診斷輸出與遮罩〉)
  *
  * 規格來源: WServHapiServer與WServHapiClient之JSDoc
- * - Server opt.funLog「…本套件自身之診斷輸出僅有一項：回傳之事件物件無error監聽者時之error事件內容…detail為遮罩後之錯誤細節(經wsemi之getDiag，憑證樣式遮罩為'***')；未給funLog時預設console.error(label, safe)，opt.logDetail為true時改為console.error(label, detail)。有error監聽者時…交給監聽器之值不經本套件遮罩」
+ * - Server opt.funLog「…本套件自身之診斷輸出有三項：回傳之事件物件無error監聽者時之error事件內容…detail為遮罩後之錯誤細節(經wsemi之getDiag，憑證樣式遮罩為'***')；未給funLog時預設console.error(label, safe)，opt.logDetail為true時改為console.error(label, detail)。有error監聽者時…交給監聽器之值不經本套件遮罩」
  * - Client opt.funLog「…detail為遮罩後之錯誤細節…」與@returns「本套件為getToken之拋出值(含憑證樣式者經wsemi之getDiag之diag.err遮罩，不含者原樣)」
  *
  * 本套件是轉傳端: 不持有靜態秘密(token為getToken之動態值，由w-serv-webdata之token簿記住)，故只套通用憑證樣式，不宣告秘密清單;
@@ -65,6 +65,8 @@ describe('api-diaglog-mask', function() {
             logDetail: true, //console出口取遮罩後之細節(預設只輸出摘要, 見api-diaglog-console)
             pathUploadTemp: `${fd}/uploadTemp`,
             fpTableTags: `${fd}/tableTags.json`,
+            verifyConn: () => true,
+            getUserIdByToken: async () => '',
             ...extra,
         })
         return { wsrv, fd }
@@ -206,7 +208,7 @@ describe('api-diaglog-mask', function() {
         it('啟動失敗(pmStart.catch, apis路由衝突之訊息含憑證樣式): console出口遮罩; ready仍以原錯誤reject(本套件無秘密來源, 不改其值)', async function() {
             let { lines, restore } = capture()
             let rej = null
-            let route = { method: 'GET', path: `/dup/password=${PW}`, handler: () => 'x' }
+            let route = { method: 'GET', path: `/dup/password=${PW}`, gate: 'public', handler: () => 'x' }
             let { wsrv, fd } = await startPlain('diaglog-mask-srv-start', pConflict, { apis: [route, route] })
             try {
                 await wsrv.ready()

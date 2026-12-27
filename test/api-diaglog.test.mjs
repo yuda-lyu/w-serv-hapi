@@ -1,7 +1,7 @@
 import assert from 'assert'
 import { inspect } from 'util'
-import WServHapiServer from '../src/WServHapiServer.mjs'
-import { useTempFolder, removeTempFolder, waitFor, startServer, startClient } from './tools/api-setup.mjs'
+import { runServ } from './tools/api-serv.mjs'
+import { waitFor, startServer, startClient } from './tools/api-setup.mjs'
 import wPorts from './tools/ports.mjs'
 
 let { portOf } = wPorts
@@ -11,15 +11,15 @@ let { portOf } = wPorts
  * 驗證診斷輸出選項(logDetail、funLog)確實到達w-serv-webdata(伺服器端與前端)
  *
  * 規格來源: WServHapiServer與WServHapiClient之JSDoc
- * - opt.logDetail「輸入w-serv-webdata之診斷輸出是否還原為完整細節…原樣轉傳w-serv-webdata。預設false時診斷輸出只含固定標籤與不含資料值、使用者id、token及錯誤原文之摘要；憑證與token(網址帳密、password、token、Authorization、Bearer等鍵值…)無論如何皆遮罩為'***'。有給(非undefined、null)但非布林值時建構即同步拋錯」
- * - opt.funLog「輸入w-serv-webdata之診斷輸出函數(label, safe, detail)…給予時其診斷輸出只交給它而不寫console：label為固定標籤，safe為不含資料值之摘要，detail為完整細節(含資料值與錯誤原文，憑證與token已遮罩為'***'；無細節者不傳)…有給(非undefined、null)但非函數時建構即同步拋錯」
+ * - opt.logDetail「輸入診斷輸出是否還原為完整細節…並交給w-serv-webdata與w-conver-hapi…預設false時診斷輸出只含固定標籤與不含資料值、使用者id、token及錯誤原文之摘要；憑證與token(網址帳密、password、token、Authorization、Bearer等鍵值…)無論如何皆遮罩為'***'…給了而非布林值者視為未給，取預設，opt.debug為true時提示」
+ * - opt.funLog「輸入診斷輸出函數(label, safe, detail)…並交給w-serv-webdata與w-conver-hapi…給予時其診斷輸出只交給它而不寫console：label為固定標籤，safe為不含資料值之摘要，detail為完整細節(含資料值與錯誤原文，憑證與token已遮罩為'***'；無細節者不傳)…給了而非函數者視為未給，取預設，opt.debug為true時提示」
  *
- * 本套件不訂預設與檢核(伺服端: 規則帳本R1), 本測試測的是「選項確實到達下游, 行為與所給之設定一致」, 下游自身之邊界(遮罩範圍、拷貝規則等)由w-serv-webdata單一擁有並測試
- * 前端以「回調函數(recvData)於前端停止後才拋錯」觸發下游之診斷輸出(下游前端唯一之console.error站); 伺服端於經本套件建構時無診斷輸出站, 故以無效值之同步拋錯證明選項已到達下游
+ * 本測試測的是「選項確實到達下游, 行為與所給之設定一致」(型別不對者之提示見api-opt-read), 下游自身之邊界(遮罩範圍、拷貝規則等)由w-serv-webdata單一擁有並測試
+ * 前端以「回調函數(recvData)於前端停止後才拋錯」觸發下游之診斷輸出(下游前端唯一之console.error站); 伺服端以下游之啟動提示(未給getUserIdByToken)交給所給之funLog證明選項已到達下游
  */
 describe('api-diaglog', function() {
 
-    //pThrow, 供建構即同步拋錯與有效值之情境依序共用(用完即停); pServ, 供前端各情境依序共用
+    //pThrow, 供伺服端各情境依序共用(用完即停); pServ, 供前端各情境依序共用
     let pThrow = portOf('api-diaglog', 0)
     let pServ = portOf('api-diaglog', 1)
 
@@ -36,56 +36,27 @@ describe('api-diaglog', function() {
         })
     }
 
-    //throwOf, 回傳伺服端建構時同步拋出之錯誤訊息; 未拋錯時先停掉伺服器再回null
-    async function throwOf(extra) {
-        let fd = useTempFolder('diaglog-throw')
-        let wsrv = null
-        try {
-            wsrv = new WServHapiServer({
-                port: pThrow,
-                useInert: false,
-                useShowLog: false,
-                pathUploadTemp: `${fd}/uploadTemp`,
-                fpTableTags: `${fd}/tableTags.json`,
-                ...extra,
-            })
+    it('伺服端logDetail有給但非布林值時取預設而不拋錯, 同undefined、null與布林值', async function() {
+        for (let v of [123, 'x', {}, undefined, null, true, false]) {
+            let r = await runServ('diaglog-server', pThrow, { logDetail: v }, () => 'ready')
+            assert.strict.deepEqual([v, r.err, r.out, r.lines], [v, null, 'ready', []])
         }
-        catch (err) {
-            removeTempFolder(fd)
-            return err.message
-        }
-        wsrv.on('error', () => {})
-        await wsrv.stop()
-        removeTempFolder(fd)
-        return null
-    }
-
-    it('伺服端logDetail有給但非布林值時建構即同步拋錯, undefined、null與布林值不拋', async function() {
-        let rs = []
-        let expected = []
-        for (let v of [123, 'x', {}]) {
-            rs.push([v, await throwOf({ logDetail: v })])
-            expected.push([v, 'invalid opt.logDetail'])
-        }
-        for (let v of [undefined, null, true, false]) {
-            rs.push([v, await throwOf({ logDetail: v })])
-            expected.push([v, null])
-        }
-        assert.strict.deepEqual(rs, expected)
     })
 
-    it('伺服端funLog有給但非函數時建構即同步拋錯, undefined、null與函數不拋', async function() {
-        let rs = []
-        let expected = []
-        for (let v of [123, 'x', true, {}]) {
-            rs.push([v, await throwOf({ funLog: v })])
-            expected.push([v, 'invalid opt.funLog'])
+    it('伺服端funLog有給但非函數時取預設而不拋錯, 同undefined、null與函數', async function() {
+        for (let v of [123, 'x', true, {}, undefined, null, () => {}]) {
+            let r = await runServ('diaglog-server', pThrow, { funLog: v }, () => 'ready')
+            assert.strict.deepEqual([typeof v, r.err, r.out, r.lines], [typeof v, null, 'ready', []])
         }
-        for (let v of [undefined, null, () => {}]) {
-            rs.push([typeof v, await throwOf({ funLog: v })])
-            expected.push([typeof v, null])
-        }
-        assert.strict.deepEqual(rs, expected)
+    })
+
+    it('伺服端funLog到達w-serv-webdata: 其啟動提示(未給getUserIdByToken)恰一則交給funLog而不寫console; 未給funLog時寫console.warn', async function() {
+        let notice = ['[w-serv-webdata] no verification is set, anyone who can connect can use this service; set opt.getUserIdByToken to require it', { fn: 'w-serv-webdata', reason: 'noGetUserIdByToken' }]
+        let calls = []
+        let r1 = await runServ('diaglog-server', pThrow, { getUserIdByToken: undefined, funLog: (...args) => calls.push(args) }, () => 'ready')
+        assert.strict.deepEqual([r1.out, calls, r1.lines], ['ready', [notice], []])
+        let r2 = await runServ('diaglog-server', pThrow, { getUserIdByToken: undefined }, () => 'ready')
+        assert.strict.deepEqual([r2.out, r2.lines], ['ready', [['warn', ...notice]]])
     })
 
     //capture, 擷取本行程之console.error輸出
@@ -108,9 +79,9 @@ describe('api-diaglog', function() {
         let srv = null
         let c = null
 
-        //funLog, 有給時包一層以記錄每次呼叫
+        //funLog, 給函數時包一層以記錄每次呼叫, 其餘原樣交給前端
         let funLog = optClient.funLog
-        if (funLog) {
+        if (typeof funLog === 'function') {
             optClient = {
                 ...optClient,
                 funLog: (...args) => {
@@ -159,6 +130,14 @@ describe('api-diaglog', function() {
             assert.strict.deepEqual(r.errors, [[LABEL, { hook: 'recvData', errType: 'Error' }]])
             let s = inspect(r.errors, { depth: 10 })
             assert.strict.deepEqual([s.includes(TEXT), s.includes(TOKEN)], [false, false])
+        })
+
+        it(`前端之logDetail與funLog給了而型別不對時同未給: 建構成功, 診斷輸出寫console且只含標籤與摘要(useWaitToken=${useWaitToken})`, async function() {
+            for (let optClient of [{ logDetail: 'true' }, { funLog: 'x' }]) {
+                let r = await session({ name: `diaglog-bad-${nm++}`, useWaitToken, optClient })
+                //JSDoc: 給了而非布林值(非函數)者視為未給，取預設
+                assert.strict.deepEqual([r.errors, r.funCalls], [[[LABEL, { hook: 'recvData', errType: 'Error' }]], []])
+            }
         })
 
         it(`前端給logDetail=true時, 診斷輸出還原為含錯誤原文之完整細節, token遮罩(useWaitToken=${useWaitToken})`, async function() {

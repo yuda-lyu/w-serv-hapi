@@ -11,10 +11,10 @@ let { portOf, reserved } = wPorts
  * 驗證觀察回調opt.onTrace(w-serv-webdata 1.1.19起)確實到達下游(伺服器端與前端), 且本套件不轉交w-conver-hapi之同名選項
  *
  * 規格來源: WServHapiServer與WServHapiClient之JSDoc
- * - opt.onTrace「輸入觀察回調函數，格式為(e)=>{}…原樣轉傳w-serv-webdata(1.1.19起)，其再原樣轉交所包之w-serv-broadcast…之opt.onTrace。事件種類…以w-serv-webdata與w-serv-broadcast之JSDoc為準，本套件不增減事件…未給或非函數時忽略」
+ * - opt.onTrace「輸入觀察回調函數，格式為(e)=>{}…轉傳w-serv-webdata，其再轉交所包之w-serv-broadcast…之opt.onTrace。事件種類…以w-serv-webdata與w-serv-broadcast之JSDoc為準，本套件不增減事件。給了而非函數(含async function*)者視為未給」
  * - 前端「w-conver-hapi前端另有同名之opt.onTrace(重試退避與合併輪詢之事件)，本套件不轉交(本選項只到達w-serv-webdata)」
  *
- * 本套件不訂預設與檢核(規則帳本R1), 本測試測的是「選項確實到達下游, 行為與所給之設定一致」, 事件之種類與欄位由下游單一擁有並測試;
+ * 型別不對者之處置與提示見api-opt-read(規則帳本R1之例外), 本測試測的是「選項確實到達下游, 行為與所給之設定一致」, 事件之種類與欄位由下游單一擁有並測試;
  * 以事件同步(等到指定事件), 不以固定延時(skill role-coder-for-test §8)
  */
 describe('api-ontrace', function() {
@@ -31,6 +31,8 @@ describe('api-ontrace', function() {
             useShowLog: false,
             pathUploadTemp: `${fd}/uploadTemp`,
             fpTableTags: `${fd}/tableTags.json`,
+            verifyConn: () => true,
+            getUserIdByToken: async () => '',
             onTrace: (e) => {
                 evs.push(e)
             },
@@ -59,6 +61,8 @@ describe('api-ontrace', function() {
                 useShowLog: false,
                 pathUploadTemp: `${fd}/uploadTemp`,
                 fpTableTags: `${fd}/tableTags.json`,
+                verifyConn: () => true,
+                getUserIdByToken: async () => '',
                 onTrace: 'x',
             })
             wsrv.on('error', () => {})

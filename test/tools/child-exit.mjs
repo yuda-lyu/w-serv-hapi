@@ -17,7 +17,7 @@ import WServHapiClient from '../../src/WServHapiClient.mjs'
  * - mode 'listener-throw-start': 先以net佔用port而使啟動失敗, 其error監聽器同步拋錯; 之後照常stop
  *   以上兩者之輸出逐行印出, 行程須以離開碼0結束(未崩潰); 第4個參數(argv[5])給'detail'時給logDetail:true, 給'funlog'時給funLog(其收到之通報以FUNLOG行印至stdout), 未給為預設(只輸出標籤與安全摘要)
  * - mode 'no-listener-server': 不掛error監聽: 伺服器A之通訊實體上之clientChange監聽拋錯(下層之監聽器拋錯, 經本套件轉送), 伺服器B之apis與通訊路由衝突而啟動失敗(本套件自發, 不綁定, 用第5個參數之port); 兩者須以[w-serv-hapi]前綴出現於stderr(預設只含標籤與安全摘要; 第6個參數給'detail'時給logDetail:true, 含遮罩後之錯誤原文)
- * - mode 'stop-*': 前端停止之情境(CLAUDE_rulebook.md之R12), 經本套件前端(retryMain=3)於各在途點停止前端, 見runStop
+ * - mode 'stop-*': 前端停止之情境(規則帳本R12), 經本套件前端(retryMain=3)於各在途點停止前端, 見runStop
  *
  * why 用子行程: mocha之worker會被重用且自有計時器, 無法於測試行程內以活動資源數斷言; 並會攔截未捕捉之錯誤, 觀察不到行程崩潰
  */
@@ -32,6 +32,8 @@ let base = {
     useShowLog: false,
     pathUploadTemp: `${fd}/uploadTemp`,
     fpTableTags: `${fd}/tableTags.json`,
+    verifyConn: () => true,
+    getUserIdByToken: async () => '',
 }
 
 //optLogOf, listener-throw-*之診斷輸出選項: 'detail'給logDetail:true; 'funlog'給funLog, 收到之通報以一行印至stdout(label、safe、細節之event與拋出值之message); 其餘為預設({})
@@ -188,7 +190,7 @@ else if (mode === 'no-listener-server') {
         port: Number(process.argv[5]),
         pathUploadTemp: `${fd}/uploadTemp-b`,
         fpTableTags: `${fd}/tableTags-b.json`,
-        apis: [{ method: 'POST', path: '/api/main', handler: () => 'x' }],
+        apis: [{ method: 'POST', path: '/api/main', gate: 'public', handler: () => 'x' }],
     })
     await wsrv2.ready().catch(() => {})
     await wsrv2.stop()
@@ -204,7 +206,7 @@ else {
 
 
 /**
- * 前端停止之情境(CLAUDE_rulebook.md之R12), 經本套件前端(retryMain=3), 行程不呼叫process.exit
+ * 前端停止之情境(規則帳本R12), 經本套件前端(retryMain=3), 行程不呼叫process.exit
  *
  * - 'stop-after-methods': 取得函數清單後(getServerMethods之後一個微任務, 時間戳請求在途)停止前端, 立即停伺服器
  * - 'stop-at-open-once': 首次輪詢成功時(openOnce之監聽內, 函數清單請求在途)停止前端, 立即停伺服器

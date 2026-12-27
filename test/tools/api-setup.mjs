@@ -101,14 +101,15 @@ function deferred() {
  *
  * why 用子行程: 「行程可自行結束(無殘留計時器)」與「行程不崩潰」皆須於獨立行程觀察; mocha之worker會被重用且自有計時器, 並會攔截未捕捉之錯誤
  * 以close而非exit判定結束: exit可能早於stdout與stderr讀完
+ * why 時限60秒: 只為防懸置, 非規格; 整機滿載時子行程僅啟動與載入模組即逾10秒(平時約1秒), 各案不另給較短者
  *
  * @param {Array} args 輸入node之參數陣列, 首項為腳本路徑(相對於repo根)
  * @param {Object} [opt={}] 輸入設定物件, 預設{}
- * @param {Integer} [opt.timeout=15000] 輸入時限整數, 單位ms, 逾時即終止子行程
+ * @param {Integer} [opt.timeout=60000] 輸入時限整數, 單位ms, 逾時即終止子行程
  * @returns {Promise} 回傳Promise, resolve為物件{ exited, code, out, err }, exited為是否於時限內自行結束, code為離開碼, out與err為stdout與stderr
  */
 function runChild(args, opt = {}) {
-    let timeout = opt.timeout || 15000
+    let timeout = opt.timeout || 60000
     return new Promise((resolve) => {
         let child = spawn(process.execPath, args, { cwd: process.cwd() })
         let out = ''
@@ -214,6 +215,9 @@ async function startServer(opt) {
             useShowLog: false,
             pathUploadTemp: `${fd}/uploadTemp`,
             fpTableTags: `${fd}/tableTags.json`,
+            verifyConn: () => {
+                return true
+            },
             getUserIdByToken: async () => {
                 return 'id-for-admin'
             },

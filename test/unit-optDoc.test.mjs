@@ -5,7 +5,7 @@ import fs from 'fs'
 /**
  * 守住「本套件之JSDoc列出w-serv-webdata之全部選項」(伺服器端與前端)
  *
- * 規格來源: CLAUDE_rulebook.md「轉傳選項」一節: 本套件以{ ...opt }整包轉傳w-serv-webdata(伺服器端與前端皆然), 其選項即為本套件之公開選項, 文件須同步列出;
+ * 規格來源: 規則帳本R1「轉傳選項」: 本套件讀取自用之鍵後, 其餘整包轉傳w-serv-webdata(伺服器端與前端皆然), 其選項即為本套件之公開選項, 文件須同步列出;
  * 下游新增選項時本測試轉紅, 提醒補上說明(本套件曾因逐項列舉轉傳而漏轉authorizeExec)
  */
 describe('unit-optDoc', function() {

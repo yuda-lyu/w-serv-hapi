@@ -77,6 +77,8 @@ describe('api-diaglog-console', function() {
             useShowLog: false,
             pathUploadTemp: `${fd}/uploadTemp`,
             fpTableTags: `${fd}/tableTags.json`,
+            verifyConn: () => true,
+            getUserIdByToken: async () => '',
             ...extra,
         })
         return { wsrv, fd }
@@ -195,6 +197,7 @@ describe('api-diaglog-console', function() {
                 useShowLog: false,
                 pathUploadTemp: `${fd}/uploadTemp`,
                 fpTableTags: `${fd}/tableTags.json`,
+                verifyConn: () => true,
                 getUserIdByToken: async () => {
                     throw new Error(MSG)
                 },
@@ -265,16 +268,17 @@ describe('api-diaglog-console', function() {
         })
 
         it('建構期暫存之error於建構子回傳後轉出: 同樣只輸出摘要(建構期之來源別保留)', async function() {
-            //建構期間下層(w-conver-hapi)可能延後派發error, 先暫存後轉出; 以暫存資料夾無法建立觸發(pathUploadTemp指向既有之檔案)
+            //建構期間下層(w-conver-hapi)可能延後派發error, 先暫存後轉出; 以無效之pathUploadTemp觸發
             let { lines, restore } = capture()
             let fd = useTempFolder('diaglog-console-srv-ctor')
             let wsrv = new WServHapiServer({
                 port: pServ,
                 useInert: false,
                 useShowLog: false,
-                pathUploadTemp: `${fd}/uploadTemp`,
+                pathUploadTemp: '', //w-conver-hapi於建構期以error事件送出
                 fpTableTags: `${fd}/tableTags.json`,
-                verifyConn: 'not-a-function', //w-conver-hapi於建構期以error事件送出(R2)
+                verifyConn: () => true,
+                getUserIdByToken: async () => '',
             })
             try {
                 await wsrv.ready()
@@ -284,10 +288,7 @@ describe('api-diaglog-console', function() {
                 removeTempFolder(fd)
                 restore()
             }
-            assert.strict.deepEqual(lines.length >= 1, true, str(lines))
-            for (let line of lines) {
-                assert.strict.deepEqual([line[0], Object.keys(line[1]).sort(), line[1].from], [LABEL, ['errType', 'from'], 'downstream'])
-            }
+            assert.strict.deepEqual(lines, [[LABEL, { from: 'downstream', errType: 'string' }]])
         })
 
     })
@@ -365,6 +366,15 @@ describe('api-diaglog-console', function() {
             })
             assert.strict.deepEqual(lines, [[LABEL, { from: 'getToken', errType: 'TypeError', errCode: 'ENOTFOUND' }]])
             assert.strict.deepEqual(str(lines).includes(UID), false)
+        })
+
+        it('getToken回傳之promise reject {msg,err}物件: 錯誤代碼取自其err, 不含內容', async function() {
+            let e = new Error(MSG)
+            e.code = 'ENOTFOUND'
+            let { lines } = await clientRun(() => {
+                return Promise.reject({ msg: MSG, err: e })
+            })
+            assert.strict.deepEqual(lines, [[LABEL, { from: 'getToken', errType: 'object', errCode: 'ENOTFOUND' }]])
         })
 
         it('getToken回傳之promise reject字串(使用端自填之值): 只輸出類別string, 不含內容', async function() {

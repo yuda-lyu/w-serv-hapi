@@ -134,7 +134,20 @@ async function run() {
     let wsrv = new WServHapiServer({
         port: 8080,
         // apiName: '_api',
-        apis: [],
+        apis: [ //額外之hapi路由, 每條須以gate寫明由誰驗證
+            {
+                method: 'GET',
+                path: '/health',
+                gate: 'public', //本套件不驗證
+                handler: () => ({ status: 'ok' }),
+            },
+            {
+                method: 'GET',
+                path: '/version',
+                gate: 'login', //須先通過verifyConn
+                handler: () => ({ version: '1.0.0' }),
+            },
+        ],
         // pathStaticFiles: './',
         verifyConn: ({ apiType, authorization, query, headers, req }) => {
             console.log('verifyConn', `apiType[${apiType}]`, `authorization[${authorization}]`)

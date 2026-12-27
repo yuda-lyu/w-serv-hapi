@@ -27,8 +27,8 @@ A wrapper hapi for data control and synchronization between nodejs and browser.
 
 | 名稱 | 參數 | 說明 |
 | --- | --- | --- |
-| WServHapiClient | [opt], [opt.url], [opt.apiName], [opt.useWaitToken], [opt.getToken], [opt.tokenType], [opt.sizeSlice], [opt.timeout], [opt.retryMain], [opt.retryUpload], [opt.retryDownload], [opt.getServerMethods], [opt.recvData], [opt.getRefreshState], [opt.getRefreshTable], [opt.getBeforeUpdateTableTags], [opt.getAfterUpdateTableTags], [opt.logDetail], [opt.funLog], [opt.onTrace], [opt.useShowLog] | Hapi瀏覽器端之資料控制與同步器 |
-| WServHapiServer | [opt], [opt.port], [opt.corsOrigins], [opt.useInert], [opt.pathStaticFiles], [opt.apis], [opt.apiName], [opt.pathUploadTemp], [opt.tokenType], [opt.sizeSlice], [opt.sizeMsg], [opt.delayForSlice], [opt.verifyConn], [opt.getUserIdByToken], [opt.sysFuncsPublic], [opt.useDbOrm], [opt.kpOrm], [opt.operOrm], [opt.authorizeExec], [opt.tableNamesExec], [opt.methodsExec], [opt.tableNamesSync], [opt.kpFunExt], [opt.fpTableTags], [opt.genTag], [opt.logDetail], [opt.funLog], [opt.onTrace], [opt.useShowLog] | Hapi伺服器端之資料控制與同步器 |
+| WServHapiClient | [opt], [opt.url], [opt.apiName], [opt.useWaitToken], [opt.getToken], [opt.tokenTimeoutMs], [opt.tokenType], [opt.sizeSlice], [opt.timeout], [opt.retryMain], [opt.retryUpload], [opt.retryDownload], [opt.getServerMethods], [opt.recvData], [opt.getRefreshState], [opt.getRefreshTable], [opt.getBeforeUpdateTableTags], [opt.getAfterUpdateTableTags], [opt.logDetail], [opt.funLog], [opt.onTrace], [opt.useShowLog], [opt.debug] | Hapi瀏覽器端之資料控制與同步器 |
+| WServHapiServer | [opt], [opt.port], [opt.corsOrigins], [opt.useInert], [opt.pathStaticFiles], [opt.apis], [opt.apiName], [opt.pathUploadTemp], [opt.tokenType], [opt.sizeSlice], [opt.sizeMsg], [opt.maxNodes], [opt.maxSizeUpload], [opt.delayForSlice], [opt.verifyConn], [opt.checkTimeoutMs], [opt.maxClients], [opt.getUserIdByToken], [opt.sysFuncsPublic], [opt.useDbOrm], [opt.kpOrm], [opt.operOrm], [opt.authorizeExec], [opt.tableNamesExec], [opt.methodsExec], [opt.tableNamesSync], [opt.kpFunExt], [opt.fpTableTags], [opt.genTag], [opt.logDetail], [opt.funLog], [opt.onTrace], [opt.useShowLog], [opt.debug] | Hapi伺服器端之資料控制與同步器 |
 
 <!-- wpt:api:end -->
 
@@ -39,21 +39,90 @@ A wrapper hapi for data control and synchronization between nodejs and browser.
 
 ## Identity verification
 `w-serv-hapi` does not verify tokens. It only calls the functions you inject at each gate; when a function is not injected, the default is to allow or to treat the caller as having no identity (`verifyConn` not given allows every connection, `getUserIdByToken` defaults to returning an empty string). You must verify completely on your own:
-* `verifyConn`: verifies the token of the connection (the user exists in your system, is enabled, and is authorized by the deployer).
+* `verifyConn`: verifies the token of the connection (the user exists in your system, is enabled, and is authorized by the deployer). It is called on every communication route (including upload and download) and on the routes of `opt.apis` whose `gate` is `'login'`, before the body of the request is read. Only a result which is strictly `true` passes. When it is not given (or its name is misspelled), every request is accepted, and one notice is printed at construction: `[w-serv-hapi] no verification is set, anyone who can connect can use this service; set opt.verifyConn to require it`. Give `verifyConn: () => true` when the service is public on purpose.
 * `getUserIdByToken`: resolves the executing identity from the token the frontend sends (the value of the frontend `getToken`, carried in the fixed key `__sysToken__` of every request, including the polling of the realtime synchronization; the polling of a frontend component published earlier carries no token, is treated as having no identity, and is not looked up). **This is the step that verifies the identity**, so it must be as complete as `verifyConn`: do not only decode the token or only look up the id. The token of this function comes from the request body, a different source than the one `verifyConn` verifies, so both identities must be fully verified.
 * `authorizeExec`: authorizes table operations (denied by default; allow by an explicit whitelist of methods).
-* `apis` routes do not pass through `verifyConn`, and `kpFunExt` functions do not pass through `authorizeExec`: guard each of them yourself, including role or membership checks at the function level.
+* **Time limit**: `verifyConn`, `getUserIdByToken` and `authorizeExec` must finish within `checkTimeoutMs` (default 10000 milliseconds, counted for each call). A check which throws, rejects or does not finish in time is refused and reported by one `error` event. The limit works only when the function returns a promise: a synchronous function can not be interrupted.
+* **Time limit of the frontend `getToken`**: a promise returned by `getToken` is waited for at most `tokenTimeoutMs` (frontend option, default 10000 milliseconds, counted for each call) before a polling or a call of a function is sent. When it is not settled in time, that polling is skipped with one `error` event `{ msg: '[sys:polling] error', err }`, and that call is rejected; `err` and the rejected value are an `Error` with the message `getToken timeout`. `getToken` is called again at the next polling and the next call. The limit does not cover two places: the call of `getToken` for the headers of the request (made by `w-conver-hapi`), and the waiting of `useWaitToken: true`. A promise which is never settled there stops the polling, or leaves that call without a result, and nothing is reported, so let `getToken` always settle its promise.
+* `apis`: every route declares by its key `gate` who verifies it (see *Routes in `opt.apis`*). `kpFunExt` functions do not pass through `authorizeExec`: guard each of them yourself, including role or membership checks at the function level.
 * `sysFuncsPublic`: decides which system functions (`[sys:getFuncList]`, `[sys:getTableTags]`, `[sys:polling]`) may be called without an identity (see Upgrade Notes).
 
+## Routes in `opt.apis`
+Each element of `opt.apis` is a hapi route (`method`, `path`, `handler`, `options`) with one more key, `gate`:
+
+| `gate` | who can use the route |
+| --- | --- |
+| `'public'` | anyone. It means "not verified by `w-serv-hapi`", not "needs no verification": a handler which verifies by itself also uses this value. hapi reads the body before the handler runs, up to `options.payload.maxBytes` of the route (1 MB when not set) |
+| `'login'` | requests which pass `verifyConn`, called with `apiType: 'apis'` and the same keys as on the communication routes, before the body is read (everyone when `verifyConn` is not given) |
+
+```alias
+apis: [
+    { method: 'GET', path: '/health', gate: 'public', handler: () => ({ status: 'ok' }) },
+    { method: 'GET', path: '/version', gate: 'login', handler: () => ({ version: '1.0.0' }) },
+],
+```
+
+The routes are checked and registered by `w-serv-gate`. A route without `gate`, or with a setting which can not be used (for example `options` as a function, `config`, `options.ext.onPreAuth`, `options.cors.origin`; all of them are listed in the README of `w-serv-gate`, section 〈路由之宣告〉), throws when the server is constructed. Routes with a missing or wrong `gate` are all listed in one message, for any other problem only the first route is named, and `defs[<i>]` is `opt.apis[<i>]`: `route: invalid defs[0].gate: must be 'public', 'login' or { can: a non-empty string } (GET /a)`. `opt.can` and `opt.allowedOrigins`, which these messages may mention, are not options of `w-serv-hapi`: only the two values above can be used, and cross-origin access is always set by `opt.corsOrigins`. A path which conflicts with another route is rejected when the server starts (`ready` rejects).
+
+A failure on these routes is answered with a fixed JSON body `{ err, code }` which never contains the text of the error:
+
+| Case | Status | `code` | `error` event |
+| --- | --- | --- | --- |
+| `gate: 'login'` and the result of `verifyConn` is not `true` (the reply has `www-authenticate: Bearer`) | 401 | `unauthorized` | none; one when `verifyConn` throws, rejects or is not finished in time |
+| repeated `Host` header, or a `Host` different from the host of the request target | 403 | `badHost` | none |
+| malformed `Cookie` header, invalid JSON, damaged compressed body, `options.validate` not passed | 400 | `badRequest` | none |
+| `Content-Type` not accepted | 415 | `badMediaType` | none |
+| body larger than the limit, sent with `content-length` (without it the connection is closed and no reply is sent) | 413 | `bodyTooLarge` | none |
+| body not received in time | 408 | `bodyTimeout` | none |
+| `options.payload.output: 'stream'` and the request has no `content-length` | 411 | `lengthRequired` | none |
+| `options.payload.output: 'stream'` and the body is compressed | 415 | `badMediaType` | none |
+| the handler throws or rejects, or returns an `Error` or `undefined` | 500 | `handlerError` | one |
+| the returned value can not be serialized | 500 | `badResponse` | one |
+| `options.timeout.server` exceeded | 503 | `unavailable` | one |
+| 4xx Boom from the handler (only the headers `retry-after`, `allow` and `connection: close` are kept) | that of the Boom | by the status, for example `notFound` | none |
+| 5xx Boom from the handler | 503 stays 503 (`retry-after` is kept), any other becomes 500 | `unavailable`, `handlerError` | one |
+
+* To choose the body or the status yourself (including 501, 502 and 504), reply with `h.response(...).code(n)` in the handler: it is sent as is and emits no event. `h.abandon` and `h.close` are not supported, use `h.response(<stream>)`.
+* A client which is still sending its body when the request is refused may only see the connection closed.
+* An `onPreResponse` extension of your own (`server.ext`) is not called for these failures when it is registered after `ready`. When it is registered right after the construction, it receives the Boom; if it replaces the Boom with a normal response, that response is sent and no `error` event is emitted.
+* Routes you add to the server returned by `getServer` are not checked and not verified: they behave as in hapi, and so do static files, preflight requests and requests without a body which match no route. A request which has a body and matches no route gets the same 404 as in hapi (400 when the path can not be decoded), but before its body is received, and the connection is closed.
+* A request whose body is followed by more content which is not valid HTTP gets 400 (or the reply with which that route refuses it), and the service keeps working. This holds for every route of the server.
+
+## Adding tables at run time
+With `useDbOrm: true`, tables can be added while the server is running: put the ORM instance into the same `kpOrm` object which was given at construction, then call `addTables` of the instance returned by `getInstWConverServer()`. Frontends which are online get the new functions and the data without reloading.
+
+```alias
+//server: kpOrm is the object given to WServHapiServer
+kpOrm.tabC = new WOrm({ url: './db.json', db: 'demo', cl: 'tabC' })
+let inst = await srv.getInstWConverServer()
+inst.addTables({ tableNamesExec: ['tabC'], tableNamesSync: ['tabC'] })
+
+//frontend: the object given to getServerMethods gets tabC.select and the others, and this event is emitted
+cli.on('addServerMethods', ({ names }) => {
+    console.log(names) // [ 'tabC.select', 'tabC.insert', 'tabC.save', 'tabC.del' ]
+})
+```
+
+* `authorizeExec` must know the new table, otherwise its functions are refused.
+* `getServerMethods` is still called once: keep the object it receives, a copy of it does not get the new functions.
+* Tables added this way are not remembered: give them at construction when the server starts again.
+* `addTables` belongs to `w-serv-webdata`. Its checks, its error messages and the way the frontends are updated are in the README of `w-serv-webdata`, section 〈Adding tables at run time〉.
+
 ## Diagnostic output
-`w-serv-hapi` writes its own diagnostic output through the shared diagnostic module of `wsemi` (`getDiag`; rule R-DIAG-01 in the `wsemi` repository, cross-package spec *Diagnostic output and masking*) and implements no masking of its own. The options `logDetail` and `funLog` (server and frontend) apply to it, and they are also forwarded as is to `w-serv-webdata` together with `onTrace` (the server forwards the whole option object; the frontend does too, and checks the types of `logDetail` and `funLog` up front so that `useWaitToken: true` throws the same errors as `false`). What `w-serv-webdata` prints by default (a fixed label and a summary without data values, user ids, tokens or error text), what `logDetail: true` restores, which credentials are masked as `***`, and the limits are defined by `w-serv-webdata` (see its README, *Diagnostic output*); `w-serv-hapi` follows the same interface for its own output:
-* **The diagnostic output of `w-serv-hapi` itself is of two kinds.** The first is the content of an `error` event when nobody listens to the `error` event of the returned object (it includes errors forwarded from the layers below and values rejected by your functions, such as `getUserIdByToken`, and on the frontend the value thrown or rejected by `getToken`). By default it prints only a fixed label and a safe summary, never the error text or any value you supplied: `console.error('[w-serv-hapi] error', { from: 'downstream', errType: 'Error', errCode: 'ECONNREFUSED' })`. `from` is a fixed word for the source (server: `downstream` for the layers below, `clear` for releasing the downstream resources, `start` for a failed start, `stop` for a failed stop; frontend: `getToken`, `startSync`), `errType` is the error class (`string`, `object`, ... for other values) and `errCode` is a system or Node error code from a fixed whitelist (for example `EADDRINUSE`), present only when the error has one.
+`w-serv-hapi` writes its own diagnostic output through the shared diagnostic module of `wsemi` (`getDiag`; rule R-DIAG-01 in the `wsemi` repository, cross-package spec *Diagnostic output and masking*) and implements no masking of its own. The options `logDetail` and `funLog` (server and frontend) are read once by `w-serv-hapi`, apply to its own output, and are handed to `w-serv-webdata` and `w-conver-hapi`, so one pair of options controls the diagnostic output of the three packages. A value of the wrong type is treated as not given. What `w-serv-webdata` prints by default (a fixed label and a summary without data values, user ids, tokens or error text), what `logDetail: true` restores, which credentials are masked as `***`, and the limits are defined by `w-serv-webdata` (see its README, *Diagnostic output*); `w-serv-hapi` follows the same interface for its own output, which is of three kinds:
+* **The content of an `error` event when nobody listens to the `error` event of the returned object** (it includes errors forwarded from the layers below and values rejected by your functions, such as `getUserIdByToken`, and on the frontend the value thrown or rejected by `getToken`). By default it prints only a fixed label and a safe summary, never the error text or any value you supplied: `console.error('[w-serv-hapi] error', { from: 'downstream', errType: 'Error', errCode: 'ECONNREFUSED' })`. `from` is a fixed word for the source (server: `downstream` for the layers below, `route` for the routes of `opt.apis`, `verifyConn` for a `verifyConn` which throws, rejects or is not finished in time on these routes, `clear` for releasing the downstream resources, `start` for a failed start, `stop` for a failed stop; frontend: `getToken`, `startSync`), `errType` is the error class (`string`, `object`, ... for other values) and `errCode` is a system or Node error code from a fixed whitelist (for example `EADDRINUSE`), present only when the error has one.
+* **The report of a synchronous throw of your own `error` listener**: `wsemi`'s `evEmit` catches it, so the process does not crash and `ready` / `stop` are not affected. By default: `console.error('[wsemi w-serv-hapi] listener threw', { errType: 'Error' })`, never the thrown value. `logDetail: true` prints `{ event, err }` instead, with `err` (the value your listener threw) masked as below.
+* **The notice when `verifyConn` is not given** (server): `console.warn('[w-serv-hapi] no verification is set, anyone who can connect can use this service; set opt.verifyConn to require it', { fn: 'w-serv-hapi', reason: 'noVerifyConn' })`, once for each construction which succeeds. `w-serv-webdata` prints a notice of its own when `getUserIdByToken` is not given.
+
+These options control all of them:
 * `logDetail: true` restores the detail: `console.error('[w-serv-hapi] error', detail)`, where `detail` is a copy of the error with credentials masked as `***` (URL credentials `scheme://user:password@host`, `password=...`, `token=...`, `Authorization: ...`, `Bearer ...`). `w-serv-hapi` holds no secret value (the token returned by `getToken` is remembered by `w-serv-webdata`), so a bare password or token string without such a form is not recognized and error texts, user ids and the like then show up: use it for debugging, not for production logs.
-* `funLog(label, safe, detail)` takes over: when given, the output goes only to it (label `'[w-serv-hapi] error'`, `safe` as above, `detail` as masked above) and nothing is written to the console. Its throw and the rejection of the promise it returns are swallowed.
-* The second kind is the report of a synchronous throw of your own `error` listener: `wsemi`'s `evEmit` catches it, so the process does not crash and `ready` / `stop` are not affected. It follows the same options. By default: `console.error('[wsemi w-serv-hapi] listener threw', { errType: 'Error' })`, never the thrown value. `logDetail: true` prints `{ event, err }` instead, with `err` (the value your listener threw) masked as above. `funLog(label, safe, detail)` takes it over in the same way (label `'[wsemi w-serv-hapi] listener threw'`) and nothing is written to the console.
-* When an `error` listener is attached and does not throw, the event is dispatched as before and neither the console nor `funLog` is used. The value handed to your `error` listener is not changed by `w-serv-hapi` (it is the value of the layer below), except the value thrown or rejected by your `getToken` while the frontend waits for a token (`useWaitToken: true`): it is masked before it is emitted (a value without credentials is passed as is, the same object), as `w-serv-webdata` masks the errors of `getToken` once the data synchronization is built.
+* `funLog(label, safe, detail)` takes over: when given, the output goes only to it (the labels and `safe` as above, `detail` as masked above, not given for the notice) and nothing is written to the console. Its throw and the rejection of the promise it returns are swallowed.
+* `debug: true` (server and frontend, off by default) reports every option which has the wrong type and is replaced by its default, once for each option in a process, for example `[w-serv-hapi WServHapiServer] invalid opt.genTag: must be a function, using default the built-in random tag generator`. It never contains the value you gave. It goes to `funLog` when a valid one is given, otherwise to `console.warn`. `w-serv-webdata` (and `w-conver-hapi` on the server) receives `debug` too and reports the options it reads. Unknown option names are not reported.
+
+Other output:
+* When an `error` listener is attached and does not throw, the event is dispatched as before and neither the console nor `funLog` is used. The value handed to your `error` listener is not changed by `w-serv-hapi` (it is the value of the layer below), with three exceptions: the value thrown or rejected by your `getToken` while the frontend waits for a token (`useWaitToken: true`) is masked before it is emitted (a value without credentials is passed as is, the same object), as `w-serv-webdata` masks the errors of `getToken` once the data synchronization is built; an error of a route of `opt.apis` is a masked copy made by `w-serv-gate`; and when `verifyConn` throws, rejects or is not finished in time for a route of `opt.apis`, the value is a message string (`verifyConn error for apiType[apis]: ...`), of the same form as for the communication routes.
 * The other console lines (`Server running at: ...`, the number of clients, `waiting token...`, `get token`) are not error output: they are fixed text, the port, the server address and a number of clients, with no value from outside, controlled by `useShowLog` and not by `logDetail` / `funLog`.
-* Output of the layers below that `w-serv-hapi` does not own is not covered (`w-conver-hapi`, `w-serv-broadcast`, `w-sync-webdata` print or emit their own).
+* Output which `w-serv-broadcast` and `w-sync-webdata` print by themselves is not covered.
 
 ## Installation
 
@@ -199,7 +268,20 @@ async function run() {
     //WServHapiServer
     let wsrv = new WServHapiServer({
         port: 8080,
-        apis: [],
+        apis: [ //額外之hapi路由, 每條須以gate寫明由誰驗證
+            {
+                method: 'GET',
+                path: '/health',
+                gate: 'public', //本套件不驗證
+                handler: () => ({ status: 'ok' }),
+            },
+            {
+                method: 'GET',
+                path: '/version',
+                gate: 'login', //須先通過verifyConn
+                handler: () => ({ version: '1.0.0' }),
+            },
+        ],
         verifyConn: ({ apiType, authorization, headers, query }) => {
             console.log('verifyConn', `apiType[${apiType}]`, `authorization[${authorization}]`)
             return true
@@ -698,6 +780,8 @@ let srv = new WServHapiServer({
     port: 8080,
     useInert: false,
     useShowLog: false,
+    verifyConn: ({ authorization }) => authorization === 'Bearer token-1', //驗證連線之token, 未給時全部放行並於啟動時提示
+    apis: [{ method: 'GET', path: '/health', gate: 'public', handler: () => ({ status: 'ok' }) }], //額外之路由, 每條須有gate
     useDbOrm: true, //開啟資料通道
     kpOrm,
     operOrm: (userId, tableName, methodName, input) => kpOrm[tableName][methodName](input),
@@ -707,7 +791,6 @@ let srv = new WServHapiServer({
     getUserIdByToken: (token) => (token === 'token-1' ? 'user-1' : ''), //須完整驗證token
     kpFunExt: { add: (userId, { a, b }) => a + b }, //不經authorizeExec, 須自行把關
     sysFuncsPublic: ['[sys:getFuncList]'], //無身分者取不到同步表時間戳與廣播
-    //正式部署另須給verifyConn驗證連線之token(未給時全部放行)
 })
 await srv.ready()
 
@@ -732,6 +815,66 @@ let cli = new WServHapiClient({
 ```
 
 ## Breaking changes
+
+### Routes of `opt.apis` declare who verifies them, stricter options, time limits (after 1.1.92)
+Requires `w-serv-webdata ^1.1.105`, `w-conver-hapi ^2.1.88`, `w-serv-gate ^1.0.3` and `wsemi ^1.9.128`.
+
+Routes of `opt.apis`:
+* **Every route must have `gate`**; without it the constructor throws. Write `gate: 'public'` for a route whose handler verifies by itself (it means "not verified by `w-serv-hapi`"), and `gate: 'login'` for a route which `verifyConn` should protect. List the routes to change with `apis.filter((r) => !['public', 'login'].includes(r.gate)).map((r) => [r.method, r.path])`. Add the key in the same change as the upgrade: earlier versions hand the routes to hapi, which refuses this key.
+* **Some hapi settings can not be used**: `options` as a function, `config`, `options.handler`, `options.ext.onPreAuth`, `options.ext.onPreResponse`, `options.cors.origin` and others (the full list is in the README of `w-serv-gate`, section 〈路由之宣告〉). Give `options` as an object, use `opt.corsOrigins` for cross-origin access, and move an `onPreAuth` check into the handler or into `verifyConn` with `gate: 'login'`.
+* **The body of a failure reply is now `{ err, code }`**, listed in *Routes in `opt.apis`*. It was the body of hapi `{ statusCode, error, message }`. Code which reads `statusCode`, `error` or `message` must read the HTTP status, `err` or `code` instead. The message of a 4xx Boom is no longer sent, and of its headers only `retry-after`, `allow` and `connection: close` are kept: reply with `h.response(...).code(n)` to send your own text or headers.
+* **Some status codes change**: a 5xx Boom other than 503 (including 501, 502 and 504) becomes 500; use `h.response(...).code(502)` to keep it. A repeated `Host` header, or a `Host` different from the host of the request target, gets 403. A route which takes the body as a stream (`options.payload.output: 'stream'`) answers 411 to a request without `content-length` and 415 to a compressed body: send `content-length` and do not compress. `h.abandon` and `h.close` are not supported: use `h.response(<stream>)`.
+* **`onPreResponse` extensions**: one registered after `ready` is no longer called for the failure replies of these routes; one registered right after the construction still receives the Boom, and when it replaces the Boom no `error` event is emitted. Build the reply in the handler instead of rewriting it there.
+* **A handler which throws (or any other 5xx failure) now emits one `error` event** with a masked copy of the error, and hapi no longer prints the stack to the console by itself. Attach an `error` listener, or set `logDetail: true` or `funLog`, to get the detail.
+
+Verification:
+* **`verifyConn` which is given but is not a function throws at construction** (`invalid opt.verifyConn: must be a function`); the server used to start and to deny every request of the communication routes. An `async function*` is not accepted either. Give a function, or remove the key.
+* **A notice is printed when `verifyConn` is not given**; requests are still accepted. Give `verifyConn: () => true` when the service is public on purpose.
+* **The checks have a time limit**: `verifyConn`, `getUserIdByToken` and `authorizeExec` are refused when their promise is not settled within `checkTimeoutMs` (default 10000 milliseconds). Increase it when a check needs more time.
+
+Options:
+* **`opt` must be a plain object** (server and frontend): an instance of a class, an array, a string or a function throws `invalid opt: must be a readable object`. Give an object literal and list every key you use; a method of a class instance must be wrapped in an arrow function.
+* **Every option is read once, at construction.** Changing `opt` afterwards has no effect. This includes the routes of `opt.apis`: a route added to the array, or a `gate` or `options` changed, after the construction is not used (before, routes added before the server started were registered). Add a route later with `getServer()`.
+* **The error messages are rewritten**: `invalid opt.<key>` becomes `invalid opt.<key>: must be ...` (for example `invalid opt.useInert: must be a boolean`), and `invalid opt.getToken when opt.useWaitToken=true` becomes `invalid opt.getToken: must be given when opt.useWaitToken is true`. Change the code which compares the whole message.
+* **The old name `fnTableTags` is removed**: giving it throws `invalid opt.fnTableTags: removed, use opt.fpTableTags`. Rename the key.
+* **`port` accepts an integer or a decimal string**: `'0x10'` and the like used to be converted, now the default 8080 is used.
+* **`logDetail`, `funLog`, `genTag` and the four callbacks `getRefreshState`, `getRefreshTable`, `getBeforeUpdateTableTags`, `getAfterUpdateTableTags` no longer throw when their type is wrong**: the default is used, as `onTrace`, `useShowLog` and `useWaitToken` already did. If you relied on the throw to find a wrong value, set `opt.debug: true`, which prints for example `[w-serv-hapi WServHapiServer] invalid opt.genTag: must be a function, using default the built-in random tag generator` and `[w-serv-hapi WServHapiClient] invalid opt.getRefreshState: must be a function, using default none`; nothing is printed without it. An `async function*` given to `getToken`, `getServerMethods` or `recvData` throws at construction.
+* **`logDetail` and `funLog` also apply to the diagnostic output of `w-conver-hapi`** (server and frontend; on the frontend this includes the messages about retries). A `funLog` which selects by label receives new labels.
+
+Requests which match no route:
+* **A request which has a body is answered before the body is received**, with the same 404 as before (400 when the path can not be decoded), and the connection is closed. In an `onPreResponse` extension this 404 is a normal response and not a Boom, and so is the 413 of the communication routes: check the status code instead of `isBoom`. An `onRequest` extension which rewrites the URL must be registered right after the construction (through `getServer`), not after `ready`.
+* An `OPTIONS` request which has a body is not a preflight request and gets 404. A request target without a path gets 400.
+
+From `w-serv-webdata` (the section 〈Breaking changes〉 of its README is the full text):
+* **The frontend `getToken` has a time limit** (`tokenTimeoutMs`, default 10000 milliseconds; there was none, see *Identity verification*). When its promise needs more time, for example because it waits for the user to log in, increase the value, or give `useWaitToken: true`.
+* **The frontend requests again by itself what it did not get**: the function list, the timestamps and the data of the synchronized tables are requested again when the server did not reply (first at the next successful polling, then at growing intervals of at most 32 pollings, about 64 seconds), and the function list and the timestamps also after the server was restarted or the frontend was offline for long. Before, a frontend whose first request failed had to be reloaded, and a table was updated only at its next change. The server therefore gets more calls of `[sys:getFuncList]`, `[sys:getTableTags]` and `select`, and a frontend which is not allowed to call `[sys:getTableTags]` gets one more `permission denied` each time. Change the code which counts calls or `error` events; code which creates a new frontend after the first failure can wait instead.
+* **The object given to `getServerMethods` can get more functions later** (see *Adding tables at run time*), with the new event `addServerMethods`: keep the object itself, not a copy. A new function whose name is already used by a member you added to that object is skipped, with one `error` event `{ msg: 'can not bind server method', err, name }`.
+* The broadcasts whose `mode` is `syncFuncs` or `syncKpTable` are reserved: use another `mode` when you call `broadcast` by yourself. The input of a polling has one more key `mark`, and `data` of `clientEnter`, `clientLeave` and `getClients()` is only `{ clientId }`.
+* New `error` events are emitted for the failures of your functions (`authorizeExec error`, `operOrm error`, `kpFunExt error`, `genTag error` and others): include them when you count or filter by `msg`.
+* At most `maxClients` (default 10000) frontends are online at the same time: increase it when you need more. `clientId` is limited to 1 to 128 characters, and a token to 16384 characters: do not put large data into the token.
+* `getUserIdByToken` which returns a value other than a string (except `undefined` and `null`) is refused: return `String(id)`.
+* An `Error` thrown by `getUserIdByToken` or `authorizeExec` reaches the frontend as `permission denied`, and one thrown by `operOrm` as `can not execute function`; the original error is in the `error` event. To tell the frontend the reason, reject with a string.
+* **More messages are rewritten**: calling a function which does not exist, or a table method which is not in `methodsExec`, gets `can not find function` (it was `invalid func[<name>]`), and a wrong option throws `invalid opt.<key>: must be ...` (for example `invalid opt.kpOrm[tabA]: must be an EventEmitter`, it was `kpOrm[tabA] can not listen to change events`). Change the code and the tests which compare these messages.
+* `kpFunExt` must be a plain object: give an object literal instead of an instance of a class.
+* A notice is printed when `getUserIdByToken` is not given.
+* The rejection of an `async` callback of the frontend is emitted as an `error` event; it used to be an unhandled rejection.
+* A polling which is waiting when the server stops gets `[sys:polling] stopped`.
+* A frontend which was polling without an identity and then carries a valid token is accepted at its next polling; it used to be refused for about 10 seconds. If you relied on the refusal, set `sysFuncsPublic: ['[sys:getFuncList]']`.
+
+From `w-conver-hapi` 2.1.87 and 2.1.88 (the section 〈Breaking changes〉 of its README is the full text):
+* A packet of `execute` with more than `maxNodes` (default 5000000) objects, arrays and items is refused: use typed arrays for large numeric data, split the data, or increase `maxNodes`.
+* The size of a body is checked after `verifyConn`: a request which `verifyConn` refuses gets `permission denied` whatever its size is.
+* **Every result of `verifyConn` which is not a boolean is waited for**, also an object with a `then` method which is not an ordinary promise; the communication routes used to refuse such a result at once. Only `true` lets the request pass, so check that a library promise gives `true` only for the requests you accept.
+* **An upload whose files in `pathUploadTemp` can not be read or written is retried instead of being processed again**: the frontend gets `merge-slices-push failed` or `merge-slices-get failed` and sends the request again, the received slices and the stored results are kept, and the server emits one `error` event for each failed request, whose text ends with `can not read the state of the upload files`. When this event keeps appearing, check the permissions of `pathUploadTemp` and the programs which lock its files. While the files stay unusable `upload` stays pending: give it `opt.signal` when you need a time limit.
+* A merged file which is locked for a moment is waited for (about 3 seconds) before the upload fails.
+* A stream which your `download` listener gives and which fails to open or to close: the service keeps working. A stream given by a second `pm.resolve` of the same event is not used, and is closed by the service.
+* A `HEAD` request of a download whose stream is the HTTP response of another server gets the same status and headers as `GET`, no longer those of that response.
+* A promise returned by `cbProgress` (frontend) which is rejected is reported by one `error` event `cbProgress error: <message>`; it used to be an unhandled rejection.
+* The diagnostic output has one more label, `upload-controller <step> error`, and `merge slices error` can have an `errCode`.
+
+New options: `checkTimeoutMs`, `maxClients`, `maxNodes`, `maxSizeUpload` (server), `tokenTimeoutMs` (frontend) and `debug` (server and frontend).
+
+### Diagnostic output and masking by `wsemi`
 Requires `w-serv-webdata ^1.1.20`, `w-conver-hapi ^2.1.12` and `wsemi ^1.9.33`. Diagnostic output and masking now come from the shared module of `wsemi`; no compatibility with the earlier output is kept. What you may notice:
 * **The console output of `w-serv-hapi` when no `error` listener is attached is now a safe summary by default** (server and frontend). It was `console.error('[w-serv-hapi]', value)` with the (credential-masked) value of the event, which could still carry the rejected value of `getUserIdByToken`, the value thrown by `getToken`, user ids and other text you supplied. It is now `console.error('[w-serv-hapi] error', { from, errType, errCode })` without any text (see *Diagnostic output*). Code that reads the error text from this console line (for example log filters matching the message after `[w-serv-hapi]`) must attach an `error` listener, or set `logDetail: true` (masked detail as the second argument) or `funLog` (label, safe, detail). The first argument is now `'[w-serv-hapi] error'` instead of `'[w-serv-hapi]'`; a substring match on `[w-serv-hapi]` still works. `logDetail` and `funLog` therefore now apply to the output of `w-serv-hapi` itself as well, in addition to being forwarded to `w-serv-webdata`.
 * **The mask text of the diagnostic output is `***` instead of `[token]`** (`funLog` detail and `logDetail` output of `w-serv-webdata`). Code that matches the literal `[token]` in logs must be changed. Credentials other than tokens (URL credentials, `password=...`, `Authorization`, `Bearer`) are masked as well, and a token shorter than 4 characters is not masked.
@@ -742,11 +885,11 @@ Requires `w-serv-webdata ^1.1.20`, `w-conver-hapi ^2.1.12` and `wsemi ^1.9.33`. 
 ## Upgrade Notes
 
 ### w-serv-webdata ^1.1.16: system functions, `sysFuncsPublic` (compatible default)
-`w-serv-hapi` forwards the new option `sysFuncsPublic` to `w-serv-webdata` as is (the whole option object is forwarded; nothing is defaulted or validated by `w-serv-hapi`).
+`w-serv-hapi` forwards the option `sysFuncsPublic` to `w-serv-webdata` as is; it is neither defaulted nor validated by `w-serv-hapi`.
 * **Default is unchanged: all three system functions are public.** When `sysFuncsPublic` is not given (undefined or null), a frontend without a token, and frontends built with components published earlier (whose polling carries no token), still bind, synchronize tables and receive pushes exactly as before.
-* **Recommended: set it explicitly** once your frontend uses a component that carries the token (the frontend `getToken` is also called for every polling round and its value is sent in `__sysToken__`). With `sysFuncsPublic: ['[sys:getFuncList]']`, a caller without a valid identity cannot get the table timestamps (`[sys:getTableTags]`) or the broadcasts (`[sys:polling]`), while a caller with a valid token works as usual. A caller without an identity is answered with a fixed `permission denied` message (polling: `[sys:polling] permission denied`), and the reason is reported through the server `error` event (`{ msg: 'permission denied', func }`; polling: `{ msg: '[sys:polling] permission denied', err: 'empty userId' }`). If `getUserIdByToken` throws or rejects, the call is always rejected, even for a function listed in `sysFuncsPublic`: an ordinary call is answered with the rejected value (and the value is reported through the `error` event), while polling is answered with the same fixed message and reported as `{ msg: '[sys:polling] verifyPolling error', err: <the value> }`.
+* **Recommended: set it explicitly** once your frontend uses a component that carries the token (the frontend `getToken` is also called for every polling round and its value is sent in `__sysToken__`). With `sysFuncsPublic: ['[sys:getFuncList]']`, a caller without a valid identity cannot get the table timestamps (`[sys:getTableTags]`) or the broadcasts (`[sys:polling]`), while a caller with a valid token works as usual. A caller without an identity is answered with a fixed `permission denied` message (polling: `[sys:polling] permission denied`), and the reason is reported through the server `error` event (`{ msg: 'permission denied', func }`; polling: `{ msg: '[sys:polling] permission denied', err: 'empty userId' }`). If `getUserIdByToken` throws or rejects, the call is always rejected, even for a function listed in `sysFuncsPublic`: an ordinary call is answered with `permission denied` when an `Error` was thrown or the check was not finished within `checkTimeoutMs`, and with the rejected value itself when it is not an `Error` (for example a string); the original value is reported through the `error` event. Polling is answered with the fixed message `[sys:polling] permission denied` and reported as `{ msg: '[sys:polling] verifyPolling error', err: <the value> }`.
 * A deployment whose `getUserIdByToken` always returns an empty string (for example a single sign-on service whose login page is used before logging in) must keep the default, or list exactly the system functions that the not-logged-in frontend needs and that carry nothing sensitive.
-* A value that is given but invalid (not an array, or an element that is not one of the three system function names) throws synchronously at construction (`invalid opt.sysFuncsPublic`, `invalid opt.sysFuncsPublic[0]`, ...); it never falls back to the default (`null` counts as not given). An empty array is valid and means every system function, including the function list, needs an identity. The array is copied at construction; changing it afterwards has no effect.
+* A value that is given but invalid (not an array, or an element that is not one of the three system function names) throws synchronously at construction (`invalid opt.sysFuncsPublic: must be an array of '[sys:getFuncList]', '[sys:getTableTags]', '[sys:polling]'`,`invalid opt.sysFuncsPublic[0]: must be one of '[sys:getFuncList]', '[sys:getTableTags]', '[sys:polling]'`); it never falls back to the default (`null` counts as not given). An empty array is valid and means every system function, including the function list, needs an identity. The array is copied at construction; changing it afterwards has no effect.
 * The gate is independent of `useDbOrm`.
 
 ```alias
@@ -760,7 +903,7 @@ let wsrv = new WServHapiServer({
 ```
 
 ### Changing identity needs a new frontend connection
-The identity of the polling is bound to the `clientId` of the frontend connection. If the `getToken` of a connected frontend starts returning the token of **another** user, the polling of that connection is rejected (server `error` reason `clientId belongs to another userId`) and no pushes arrive, until the old binding is released when that `clientId` goes offline (about 10 seconds after its last accepted polling; in our check the polling was accepted again under the new identity after about 9 seconds, and a table change made inside that window was never delivered afterwards). The binding is by user, not by token: another token of the **same** user changes nothing. With the default (all three public), a frontend that started without a token is also bound (to the empty identity), so logging in on the same connection is rejected the same way. With `sysFuncsPublic: ['[sys:getFuncList]']`, a connection that loses its token is rejected by the gate itself (reason `empty userId`) and stays rejected. To change identity (for example log out, then log in as another user), reload the page or stop the frontend (`clearBroadcast` and `clearSync`) and create a new `WServHapiClient`; do not only change what `getToken` returns.
+The identity of the polling is bound to the `clientId` of the frontend connection. If the `getToken` of a connected frontend starts returning the token of **another** user, the polling of that connection is rejected (server `error` reason `clientId belongs to another userId`) and no pushes arrive, until the old binding is released when that `clientId` goes offline (about 10 seconds after its last accepted polling; in our check the polling was accepted again under the new identity after about 9 seconds, and a table change made inside that window was never delivered afterwards). The binding is by user, not by token: another token of the **same** user changes nothing. A frontend that started without a token is bound to the empty identity (when polling is public); its next polling which carries a valid token is accepted at once and bound to that user, and the broadcasts sent in between are received as usual, so logging in on the same connection needs nothing more. With `sysFuncsPublic: ['[sys:getFuncList]']`, a connection that loses its token is rejected by the gate itself (reason `empty userId`) and stays rejected. To change from one user to another or to no user (for example log out, then log in as another user), reload the page or stop the frontend (`clearBroadcast` and `clearSync`) and create a new `WServHapiClient`; do not only change what `getToken` returns.
 
 ### Dependencies
 `w-serv-webdata` is now required at `^1.1.16` (which requires `w-serv-broadcast` `^1.1.11`).

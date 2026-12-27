@@ -9,8 +9,8 @@ let { portOf } = wPorts
  * 驗證authorizeExec經本套件轉傳後確實擋在operOrm之前
  *
  * 規格來源: WServHapiServer之opt.authorizeExec「前端呼叫表操作時，於呼叫operOrm之前傳入物件{ userId, tableName, methodName, input }…
- * 回傳值須嚴格等於true才放行，其他值一律拒絕並回應'permission denied'且不呼叫operOrm；拋錯或reject時其值原樣成為回應訊息…不作用於kpFunExt」,
- * opt.getUserIdByToken「拋錯或reject時拒絕該次呼叫，其值原樣成為回應訊息並發出error事件」
+ * 回傳值須嚴格等於true才放行，其他值一律拒絕並回應'permission denied'且不呼叫operOrm；…拋出Error或逾時者前端亦只收到'permission denied'而發出error事件，以字串等非Error之值reject者其值原樣成為前端之拒絕值…不作用於kpFunExt」,
+ * opt.getUserIdByToken「拋錯、reject或逾時時一律拒絕該次呼叫…並發出error事件：一般呼叫拋出Error或逾時者前端只收到'permission denied'，以字串等非Error之值reject者其值原樣成為前端之拒絕值」
  */
 describe('api-authorize', function() {
     let port = portOf('api-authorize')
@@ -18,6 +18,7 @@ describe('api-authorize', function() {
     let cli = null
     let methods = null
     let token = 'token-admin'
+    let errThrown = new Error('lookup failed for user-5')
 
     let seed = {
         tabA: [
@@ -62,6 +63,9 @@ describe('api-authorize', function() {
                     }
                     if (t === 'token-reject') {
                         return Promise.reject('invalid-user')
+                    }
+                    if (t === 'token-throw') {
+                        throw errThrown
                     }
                     return ''
                 },
@@ -149,6 +153,16 @@ describe('api-authorize', function() {
         assert.strict.deepEqual(srv.callsAuthorize.length, nAuth)
         assert.strict.deepEqual(srv.callsOperOrm.length, nOrm)
         assert.strict.deepEqual(srv.errors, ['invalid-user'])
+        token = 'token-admin'
+    })
+
+    it('getUserIdByToken拋出Error時前端只收到permission denied(不含其文字), 原錯誤經error事件送出', async function() {
+        token = 'token-throw'
+        let n = srv.errors.length
+        await assert.rejects(methods.tabA.select(), (err) => {
+            return err === 'permission denied'
+        })
+        assert.strict.deepEqual([srv.errors.length - n, srv.errors[n] === errThrown], [1, true])
         token = 'token-admin'
     })
 

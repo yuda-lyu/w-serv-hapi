@@ -3,7 +3,7 @@ import { pathToFileURL } from 'url'
 
 
 /**
- * 供測試以子行程驗證「import前後process之全域監聽數不變」(CLAUDE_rulebook.md之R6)
+ * 供測試以子行程驗證「import前後process之全域監聽數不變」(規則帳本R6)
  *
  * 用法: node test/tools/child-import.mjs <模組路徑>...(相對於repo根, 依序import)
  * 輸出: BEFORE <a,b,c>, 每個模組import後印 AFTER <模組路徑> <a,b,c>; a,b,c依序為uncaughtExceptionMonitor、uncaughtException、unhandledRejection之監聽數

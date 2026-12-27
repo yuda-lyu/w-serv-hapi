@@ -83,7 +83,7 @@ describe('api-error-listener', function() {
     })
 
     it('前端: 等待token期間getToken拋錯之error其監聽器同步拋錯時, 行程不崩潰, stderr只含標籤與安全摘要而不含拋出值', async function() {
-        let r = await runChild(['test/tools/child-client.mjs', 'listener-throw'], { timeout: 10000 })
+        let r = await runChild(['test/tools/child-client.mjs', 'listener-throw'])
         assert.strict.deepEqual(marks(r.out), marksCli)
         assertDefault(r)
     })
@@ -101,7 +101,7 @@ describe('api-error-listener', function() {
     })
 
     it('前端: 等待token期間getToken拋錯之error其監聽器同步拋錯而給logDetail:true時, 行程不崩潰, stderr含遮罩後之細節(拋出值)', async function() {
-        let r = await runChild(['test/tools/child-client.mjs', 'listener-throw-detail'], { timeout: 10000 })
+        let r = await runChild(['test/tools/child-client.mjs', 'listener-throw-detail'])
         assert.strict.deepEqual(marks(r.out), marksCli)
         assertDetail(r)
     })
@@ -119,7 +119,7 @@ describe('api-error-listener', function() {
     })
 
     it('前端: 等待token期間getToken拋錯之error其監聽器同步拋錯而給funLog時, 行程不崩潰, 通報只交給funLog而不寫stderr', async function() {
-        let r = await runChild(['test/tools/child-client.mjs', 'listener-throw-funlog'], { timeout: 10000 })
+        let r = await runChild(['test/tools/child-client.mjs', 'listener-throw-funlog'])
         assert.strict.deepEqual(marks(r.out), marksCli)
         assertFunLog(r)
     })
@@ -163,7 +163,7 @@ describe('api-error-listener', function() {
     })
 
     it('前端: 未監聽error時, 本套件自發之error(等待token期間getToken拋錯)以[w-serv-hapi]前綴輸出至stderr(預設只含標籤與安全摘要, 不含拋出值)', async function() {
-        let r = await runChild(['test/tools/child-client.mjs', 'no-listener'], { timeout: 10000 })
+        let r = await runChild(['test/tools/child-client.mjs', 'no-listener'])
         let segs = errLinesOf(r.err)
         assert.strict.deepEqual(marks(r.out), ['DONE'])
         assert.strict.deepEqual([r.exited, r.code], [true, 0])
@@ -172,7 +172,7 @@ describe('api-error-listener', function() {
     })
 
     it('前端: 未監聽error而給logDetail:true時, stderr含遮罩後之getToken拋出值', async function() {
-        let r = await runChild(['test/tools/child-client.mjs', 'no-listener-detail'], { timeout: 10000 })
+        let r = await runChild(['test/tools/child-client.mjs', 'no-listener-detail'])
         let segs = errLinesOf(r.err)
         assert.strict.deepEqual(marks(r.out), ['DONE'])
         assert.strict.deepEqual([r.exited, r.code], [true, 0])

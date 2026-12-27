@@ -13,10 +13,10 @@ let { portOf } = wPorts
  * 規格來源: WServHapiServer之opt.sysFuncsPublic與opt.getUserIdByToken(身分驗證責任)
  *   (1) 未給(undefined或null)時三者皆公開, 相容既有行為: 無token者、已發布之舊前端元件(輪詢不帶__sysToken__)皆可綁定、同步並收推播
  *   (2) 列於其中者getUserIdByToken得空字串亦放行, 未列者須得非空字串, 否則拒絕(呼叫回應permission denied, 輪詢前端只見固定訊息'[sys:polling] permission denied', 原因經error事件供稽核)
- *   (3) getUserIdByToken拋錯或reject一律拒絕(含列於其中者): 呼叫回應其值, 輪詢前端只見固定訊息, 伺服端error事件含其值
+ *   (3) getUserIdByToken拋錯、reject或逾時一律拒絕(含列於其中者): 呼叫者以字串等非Error之值reject時回應其值, 拋Error時只回應permission denied; 輪詢前端只見固定訊息; 伺服端error事件含其值
  *   (4) 建議設為只公開['[sys:getFuncList]']: 無有效身分者取不到同步表時間戳與廣播, 有效token者正常; 空陣列則連函數名稱清單亦須身分; 建構後修改原陣列不生效
  *   (5) 有給但非陣列或元素非三個系統函數名之一時建構即同步拋錯; 與useDbOrm無關
- *   (6) 輪詢之身分與clientId綁定: 同一前端連線中途換成他人身分(或無身分與有身分互換)會被拒絕, 重建前端連線(新clientId)則正常; 同一使用者換另一枚token不受影響
+ *   (6) 輪詢之身分與clientId綁定: 同一前端連線中途換成他人身分或由有身分變無身分會被拒絕, 重建前端連線(新clientId)則正常; 由無身分變有身分者即放行並改綁; 同一使用者換另一枚token不受影響
  *
  * 表操作之授權與系統函數之關卡無關, 故本檔之authorizeExec對select放行所有身分, 同步表資料之有無只取決於系統函數之關卡
  * 下層自身之邊界(非字串token或userId之轉換、被拒絕輪詢不建立在線身分與佇列、停止路徑)由w-serv-webdata與w-serv-broadcast單一擁有並測試(規則帳本R1、R13), 本檔不重複
@@ -109,6 +109,9 @@ describe('api-sys-funcs', function() {
             useShowLog: false,
             pathUploadTemp: `${fd}/uploadTemp`,
             fpTableTags: `${fd}/tableTags.json`,
+            verifyConn: () => {
+                return true
+            },
             getUserIdByToken: lookup,
             ...optServer,
         })
@@ -284,7 +287,7 @@ describe('api-sys-funcs', function() {
         }
     }
 
-    //checkSwitchAllowed, 同一使用者換另一枚token: 輪詢不受影響(歸屬以userId而非token), 表變更照常送達, 無error
+    //checkSwitchAllowed, 同一使用者換另一枚token(歸屬以userId而非token), 或由無身分變有身分(改綁為該身分): 輪詢不受影響, 表變更照常送達, 無error
     let checkSwitchAllowed = async (s, port, tag, { from, to }) => {
         let token = from
         let n = s.srv.errors.length
@@ -398,9 +401,14 @@ describe('api-sys-funcs', function() {
             await checkSwitchDenied(sv.def, portDef, 'def-other', { from: 'token-admin', to: 'token-other', reason: 'clientId belongs to another userId', rebuild: true })
         })
 
-        it('同一前端連線由無身分變有身分之輪詢於預設下被拒絕(匿名亦被綁定), 重建前端連線後正常', async function() {
-            //規格(6): 無身分與有身分互換亦屬換身分
-            await checkSwitchDenied(sv.def, portDef, 'def-login', { from: '', to: 'token-admin', reason: 'clientId belongs to another userId', rebuild: true })
+        it('同一前端連線由無身分變有身分之輪詢於預設下即放行, 表變更照常送達', async function() {
+            //規格(6): 以無身分綁定者, 其後帶有效身分之輪詢即放行並改綁
+            await checkSwitchAllowed(sv.def, portDef, 'def-login', { from: '', to: 'token-admin' })
+        })
+
+        it('同一前端連線由有身分變無身分之輪詢於預設下被拒絕', async function() {
+            //規格(6): 有身分變無身分屬換身分
+            await checkSwitchDenied(sv.def, portDef, 'def-logout', { from: 'token-admin', to: '', reason: 'clientId belongs to another userId', rebuild: true })
         })
 
         it('同一使用者換另一枚token之輪詢不受影響, 表變更照常送達', async function() {
@@ -470,12 +478,12 @@ describe('api-sys-funcs', function() {
             assert.strict.deepEqual(c.errors, [])
             assert.strict.deepEqual(sv.strict.srv.errors.slice(n), [])
 
-            //對照夾具: 本版前端元件之輪詢輸入含__sysToken__(舊前端元件夾具之輸入不含, 見上一案)
+            //對照夾具: 本版前端元件之輪詢輸入含__sysToken__(舊前端元件夾具之輸入不含, 見上一案); mark為w-serv-broadcast 1.1.91起所帶之記號, 供判斷廣播是否遺失
             let mine = sv.strict.seen.filter((s) => {
                 return s.clientId === c.clientId
             })
             assert.strict.ok(mine.length > 0, '伺服端應見到此前端之輪詢')
-            assert.strict.deepEqual(mine.map((s) => s.keys), mine.map(() => '__sysToken__,clientId'))
+            assert.strict.deepEqual(mine.map((s) => s.keys), mine.map(() => '__sysToken__,clientId,mark'))
         })
 
         it('同一前端連線中途換成他人身分之輪詢被拒絕, 重建前端連線(新clientId)後正常', async function() {
@@ -622,13 +630,14 @@ describe('api-sys-funcs', function() {
 
     describe('sysFuncsPublic有給而無效時建構即同步拋錯, null視為未給', function() {
 
+        let msgArr = 'invalid opt.sysFuncsPublic: must be an array of \'[sys:getFuncList]\', \'[sys:getTableTags]\', \'[sys:polling]\''
         let cases = [
-            { name: '字串', v: funcPolling, msg: 'invalid opt.sysFuncsPublic' },
-            { name: '物件', v: {}, msg: 'invalid opt.sysFuncsPublic' },
-            { name: '數字0', v: 0, msg: 'invalid opt.sysFuncsPublic' },
-            { name: '布林false', v: false, msg: 'invalid opt.sysFuncsPublic' },
-            { name: '含非系統函數名之元素', v: [funcList, 'tabA.select'], msg: 'invalid opt.sysFuncsPublic[1]' },
-            { name: '含null之元素', v: [null], msg: 'invalid opt.sysFuncsPublic[0]' },
+            { name: '字串', v: funcPolling, msg: msgArr },
+            { name: '物件', v: {}, msg: msgArr },
+            { name: '數字0', v: 0, msg: msgArr },
+            { name: '布林false', v: false, msg: msgArr },
+            { name: '含非系統函數名之元素', v: [funcList, 'tabA.select'], msg: 'invalid opt.sysFuncsPublic[1]: must be one of \'[sys:getFuncList]\', \'[sys:getTableTags]\', \'[sys:polling]\'' },
+            { name: '含null之元素', v: [null], msg: 'invalid opt.sysFuncsPublic[0]: must be one of \'[sys:getFuncList]\', \'[sys:getTableTags]\', \'[sys:polling]\'' },
         ]
         for (let [i, c] of cases.entries()) {
             it(`給予${c.name}時new即同步拋錯, 不退回預設`, async function() {

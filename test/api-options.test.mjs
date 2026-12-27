@@ -18,7 +18,7 @@ let { portOf, reserved } = wPorts
  * - opt.methodsExec「…useDbOrm=true時若有給須為陣列，否則建構即同步拋錯」
  * - opt.kpFunExt「…頂層名不得為表名…違反者建構時同步拋錯」
  * - opt.apis「…衝突時伺服器不啟動，ready以該錯誤reject並發出error事件」
- * - opt.port「須為1至65535之整數，無效時取預設」(預設值以test/tools/ports.mjs之reserved.packageDefault斷言)
+ * - opt.port「須為1至65535之整數，十進位之數字字串亦可，無效時取預設」(預設值以test/tools/ports.mjs之reserved.packageDefault斷言)
  * - @returns「建構期間發生者於建構子回傳後才發出…設定錯誤…於建構時同步拋出…ready…stop…依序釋放下游…將尚未落檔者寫入檔案，落檔失敗時發出error事件…恆resolve，失敗時發出error事件…
  *   本套件不註冊process之unhandledRejection、uncaughtException與uncaughtExceptionMonitor監聽」
  *
@@ -38,6 +38,8 @@ describe('api-options', function() {
                 useShowLog: false,
                 pathUploadTemp: `${fd}/uploadTemp`,
                 fpTableTags: `${fd}/tableTags.json`,
+                verifyConn: () => true,
+                getUserIdByToken: async () => '',
                 ...extra,
             })
             return { wsrv, fd }
@@ -145,31 +147,31 @@ describe('api-options', function() {
     })
 
     it('useDbOrm=true而缺operOrm時建構即同步拋出w-serv-webdata之原訊息', async function() {
-        assert.strict.deepEqual(await throwOf('no-operOrm', { ...valid(), operOrm: null }), 'invalid opt.operOrm when useDbOrm=true')
+        assert.strict.deepEqual(await throwOf('no-operOrm', { ...valid(), operOrm: null }), 'invalid opt.operOrm: must be a function when opt.useDbOrm is true')
     })
 
     it('useDbOrm=true而缺tableNamesExec時建構即同步拋出w-serv-webdata之原訊息', async function() {
-        assert.strict.deepEqual(await throwOf('no-tableNamesExec', { ...valid(), tableNamesExec: null }), 'invalid opt.tableNamesExec when useDbOrm=true')
+        assert.strict.deepEqual(await throwOf('no-tableNamesExec', { ...valid(), tableNamesExec: null }), 'invalid opt.tableNamesExec: must be an array of non-empty strings when opt.useDbOrm is true')
     })
 
     it('useDbOrm=true而未給kpOrm時建構即同步拋錯', async function() {
-        assert.strict.deepEqual(await throwOf('no-kpOrm', { ...valid(), kpOrm: null }), 'invalid opt.kpOrm when useDbOrm=true')
+        assert.strict.deepEqual(await throwOf('no-kpOrm', { ...valid(), kpOrm: null }), 'invalid opt.kpOrm: must be a readable object when opt.useDbOrm is true')
     })
 
     it('useDbOrm=true而methodsExec有給但非陣列時建構即同步拋錯', async function() {
-        assert.strict.deepEqual(await throwOf('methodsExec-not-arr', { ...valid(), methodsExec: 'select' }), 'invalid opt.methodsExec when useDbOrm=true')
+        assert.strict.deepEqual(await throwOf('methodsExec-not-arr', { ...valid(), methodsExec: 'select' }), 'invalid opt.methodsExec: must be an array of non-empty strings')
     })
 
     it('未指定useDbOrm卻給了資料通道設定時建構即同步拋錯', async function() {
-        assert.strict.deepEqual(await throwOf('useDbOrm-not-given', { operOrm: async () => {} }), 'invalid opt.useDbOrm when opt.operOrm is given')
+        assert.strict.deepEqual(await throwOf('useDbOrm-not-given', { operOrm: async () => {} }), 'invalid opt.useDbOrm: must be a boolean when opt.operOrm is given')
     })
 
     it('useDbOrm=true而缺authorizeExec時建構即同步拋錯', async function() {
-        assert.strict.deepEqual(await throwOf('no-authorizeExec', { ...valid(), authorizeExec: null }), 'invalid opt.authorizeExec when useDbOrm=true')
+        assert.strict.deepEqual(await throwOf('no-authorizeExec', { ...valid(), authorizeExec: null }), 'invalid opt.authorizeExec: must be a function when opt.useDbOrm is true')
     })
 
     it('useDbOrm=true而authorizeExec非函數時建構即同步拋錯', async function() {
-        assert.strict.deepEqual(await throwOf('authorizeExec-not-fun', { ...valid(), authorizeExec: true }), 'invalid opt.authorizeExec when useDbOrm=true')
+        assert.strict.deepEqual(await throwOf('authorizeExec-not-fun', { ...valid(), authorizeExec: true }), 'invalid opt.authorizeExec: must be a function when opt.useDbOrm is true')
     })
 
     it('useDbOrm=true時kpFunExt與表名衝突則建構即同步拋錯', async function() {
@@ -177,7 +179,7 @@ describe('api-options', function() {
     })
 
     it('useDbOrm=true時tableNamesSync含kpOrm所無之表則建構即同步拋錯', async function() {
-        assert.strict.deepEqual(await throwOf('sync-missing', { ...valid(), kpOrm: { tabA: evem() }, tableNamesSync: ['tabA', 'tabX'] }), 'invalid kpOrm[tabX]')
+        assert.strict.deepEqual(await throwOf('sync-missing', { ...valid(), kpOrm: { tabA: evem() }, tableNamesSync: ['tabA', 'tabX'] }), 'invalid opt.kpOrm[tabX]: must be an EventEmitter')
     })
 
     it('同步設定錯誤拋錯後不應殘留對kpOrm之change監聽與時間戳檔', async function() {
@@ -186,7 +188,7 @@ describe('api-options', function() {
             let fp = `${fdBase}/tableTags.json`
             let ormA = evem()
             let msg = await throwOf('sync-residue', { ...valid(), fpTableTags: fp, kpOrm: { tabA: ormA }, tableNamesSync: ['tabA', 'tabX'] })
-            assert.strict.deepEqual(msg, 'invalid kpOrm[tabX]')
+            assert.strict.deepEqual(msg, 'invalid opt.kpOrm[tabX]: must be an EventEmitter')
             assert.strict.deepEqual(ormA.listenerCount('change'), 0)
             assert.strict.deepEqual(fs.existsSync(fp), false)
         }
@@ -195,8 +197,8 @@ describe('api-options', function() {
         }
     })
 
-    it('fpTableTags有給但無效時建構即同步拋錯, 不改用舊名或預設', async function() {
-        assert.strict.deepEqual(await throwOf('fpTableTags-invalid', { fpTableTags: 123, fnTableTags: './tableTags-legacy.json' }), 'invalid opt.fpTableTags')
+    it('fpTableTags有給但無效時建構即同步拋錯, 不改用預設', async function() {
+        assert.strict.deepEqual(await throwOf('fpTableTags-invalid', { fpTableTags: 123 }), 'invalid opt.fpTableTags: must be a non-empty string')
     })
 
     it('useDbOrm=false時kpFunExt與表名同名不拋錯', async function() {
@@ -252,7 +254,7 @@ describe('api-options', function() {
 
     it('建構失敗時不增加process之全域監聽', async function() {
         let before = listenerCounts()
-        assert.strict.deepEqual(await throwOf('no-listener-leak', { ...valid(), authorizeExec: null }), 'invalid opt.authorizeExec when useDbOrm=true')
+        assert.strict.deepEqual(await throwOf('no-listener-leak', { ...valid(), authorizeExec: null }), 'invalid opt.authorizeExec: must be a function when opt.useDbOrm is true')
         assert.strict.deepEqual(listenerCounts(), before)
     })
 
@@ -286,7 +288,7 @@ describe('api-options', function() {
         let port = portOf('api-options', 7)
         let srv = null
         try {
-            srv = newServer('apis-conflict', { port, apis: [{ method: 'POST', path: '/api/main', handler: () => 'x' }] })
+            srv = newServer('apis-conflict', { port, apis: [{ method: 'POST', path: '/api/main', gate: 'public', handler: () => 'x' }] })
             let errors = []
             srv.wsrv.on('error', (err) => {
                 errors.push(err)
@@ -344,16 +346,19 @@ describe('api-options', function() {
         }
     })
 
-    it('port超出範圍時取預設值', async function() {
-        let srv = null
-        try {
-            srv = newServer('port-invalid', { port: 70000 })
-            srv.wsrv.on('error', () => {}) //預設port可能已被其他程式佔用, 本案只驗取值
-            let server = await srv.wsrv.getServer()
-            assert.strict.deepEqual(server.settings.port, reserved.packageDefault)
-        }
-        finally {
-            await cleanup(srv)
+    it('port超出範圍或為十六進位等非十進位之字串時取預設值, 十進位之數字字串照用', async function() {
+        let port = portOf('api-options', 3)
+        for (let [v, expected] of [[70000, reserved.packageDefault], ['0x10', reserved.packageDefault], [String(port), port]]) {
+            let srv = null
+            try {
+                srv = newServer('port-invalid', { port: v })
+                srv.wsrv.on('error', () => {}) //預設port可能已被其他程式佔用, 本案只驗取值
+                let server = await srv.wsrv.getServer()
+                assert.strict.deepEqual([v, server.settings.port], [v, expected])
+            }
+            finally {
+                await cleanup(srv)
+            }
         }
     })
 
@@ -530,7 +535,7 @@ describe('api-options', function() {
         let fd = useTempFolder('options-child-throw')
         try {
             let r = await runChildExit('ctor-throw', pThrow, fd)
-            assert.strict.deepEqual(r.out.trim(), 'THROWN invalid opt.authorizeExec when useDbOrm=true')
+            assert.strict.deepEqual(r.out.trim(), 'THROWN invalid opt.authorizeExec: must be a function when opt.useDbOrm is true')
             assert.strict.deepEqual([r.exited, r.code], [true, 0])
         }
         finally {
@@ -563,7 +568,7 @@ describe('api-options', function() {
             })
             assert.strict.deepEqual(lines.filter((v) => {
                 return v === 'CLIENTS 1' || v === 'STOPPED'
-            }), ['CLIENTS 1', 'STOPPED'])
+            }), ['CLIENTS 1', 'STOPPED'], `子行程之輸出不符: ${JSON.stringify(r)}`)
             assert.strict.deepEqual([r.exited, r.code, exitAfter.length], [true, 0, 1])
             assert.strict.deepEqual(exitAfter[0] < 2000, true, `stop後${exitAfter[0]}ms才結束`)
         }

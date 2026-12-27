@@ -11,7 +11,7 @@ let { base, reserved, alloc, segs, portOf } = wPorts
  *
  * 規格來源: test/tools/ports.mjs開頭所載之配發規則
  *   - reserved所列各號為保留區, 不得配發亦不得於其上啟動伺服器
- *   - 自base起依alloc之順序連續配發, 一檔一段, 且一律落於8千段
+ *   - 自base起依alloc之順序配發並跳過保留區, 一檔一段, 且一律落於8千段
  *   - 測試檔不得自行手寫port字面值(本檔亦同, 故一律改以base與reserved推導)
  */
 describe('unit-ports', function() {
@@ -42,10 +42,15 @@ describe('unit-ports', function() {
         }
     })
 
-    it('所配發之port應自base起連續且落於8千段', function() {
+    it('所配發之port應自base起連續(只跳過保留區)且落於8千段', function() {
         let ports = allPorts()
-        assert.strict.deepEqual(ports[0], base)
-        assert.strict.deepEqual(ports[ports.length - 1], base + ports.length - 1)
+        let expected = []
+        for (let v = base; expected.length < ports.length; v++) {
+            if (!Object.values(reserved).includes(v)) {
+                expected.push(v)
+            }
+        }
+        assert.strict.deepEqual(ports, expected)
         for (let v of ports) {
             assert.strict.deepEqual(Math.floor(v / 1000), 8, `port[${v}]未落於8千段`)
         }
@@ -93,9 +98,8 @@ describe('unit-ports', function() {
     function allPorts() {
         let ports = []
         for (let name in segs) {
-            let s = segs[name]
-            for (let i = 0; i < s.count; i++) {
-                ports.push(s.from + i)
+            for (let i = 0; i < segs[name].count; i++) {
+                ports.push(portOf(name, i))
             }
         }
         return ports

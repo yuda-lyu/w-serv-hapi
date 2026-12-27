@@ -15,7 +15,8 @@ let { reserved } = wPorts
  * 規格來源: WServHapiClient之JSDoc
  * - opt.useWaitToken「給予true時getToken為必填，未給時建構即同步拋錯。建構後每100ms呼叫getToken，待其回傳非空字串…才建立資料同步…不設等待上限；
  *   等待期間呼叫回傳物件之clearBroadcast或clearSync即取消等待…getToken拋錯或reject時發出一則error事件並停止等待；前一次呼叫回傳之promise未結束前不再呼叫」
- * - opt.getToken、opt.getServerMethods、opt.recvData與各回調函數「未給(undefined或null)時取預設；有給但非函數時建構即同步拋錯(不論useWaitToken)」
+ * - opt.getToken、opt.getServerMethods、opt.recvData「未給(undefined或null)時取預設；有給但非函數(含async function*)時建構即同步拋錯('invalid opt.<鍵>: must be a function')」
+ * - 四個選用回調、logDetail、funLog「給了而型別不對者視為未給，取預設」
  * - @returns「…建構後即可使用(useWaitToken=true而尚在等待token時亦然)…本套件自發之error(等待token期間getToken之拋錯)於建構子回傳後才發出…」
  *
  * 各情境之url皆指向刻意無人監聽之port(reserved.closed); 會建立資料同步之情境於結束時以clearBroadcast與clearSync停止
@@ -74,27 +75,46 @@ describe('unit-client-init', function() {
     //funNames, 函數型選項
     let funNames = ['getToken', 'getServerMethods', 'recvData', 'getRefreshState', 'getRefreshTable', 'getBeforeUpdateTableTags', 'getAfterUpdateTableTags']
 
-    it('函數型選項有給但非函數時建構即同步拋錯, 不論useWaitToken', async function() {
+    //agen, async generator函數, 呼叫只回傳AsyncGenerator物件, 不算函數型選項之有效值
+    async function* agen() {}
+
+    it('getToken、getServerMethods、recvData有給但非函數時建構即同步拋錯, 不論useWaitToken', async function() {
         let rs = []
         let expected = []
         for (let useWaitToken of [false, true]) {
-            for (let name of funNames) {
-                let opt = base({ useWaitToken, getToken: () => '', [name]: 'x' })
-                rs.push([useWaitToken, name, throwOf(opt)])
-                expected.push([useWaitToken, name, `invalid opt.${name}`])
+            for (let name of ['getToken', 'getServerMethods', 'recvData']) {
+                for (let v of ['x', 1, {}, agen]) {
+                    let opt = base({ useWaitToken, getToken: () => '', [name]: v })
+                    rs.push([useWaitToken, name, v, throwOf(opt)])
+                    expected.push([useWaitToken, name, v, `invalid opt.${name}: must be a function`])
+                }
             }
         }
         assert.strict.deepEqual(rs, expected)
     })
 
-    it('logDetail有給但非布林值、funLog有給但非函數時建構即同步拋錯, undefined、null與有效值不拋, 不論useWaitToken', async function() {
-        //JSDoc: opt.logDetail、opt.funLog「有給(非undefined、null)但非…時建構即同步拋錯(不論useWaitToken)」
+    it('四個選用回調有給但非函數時取預設而不拋錯, 不論useWaitToken', async function() {
+        let rs = []
+        let expected = []
+        for (let useWaitToken of [false, true]) {
+            for (let name of ['getRefreshState', 'getRefreshTable', 'getBeforeUpdateTableTags', 'getAfterUpdateTableTags']) {
+                for (let v of ['x', 1, {}, agen]) {
+                    rs.push([useWaitToken, name, v, throwOf(base({ useWaitToken, getToken: () => '', [name]: v }))])
+                    expected.push([useWaitToken, name, v, null])
+                }
+            }
+        }
+        assert.strict.deepEqual(rs, expected)
+    })
+
+    it('logDetail有給但非布林值、funLog有給但非函數時取預設而不拋錯, 同undefined、null與有效值, 不論useWaitToken', async function() {
+        //JSDoc: opt.logDetail、opt.funLog「給了而非…者視為未給，取預設，opt.debug為true時提示」
         let rs = []
         let expected = []
         for (let useWaitToken of [false, true]) {
             for (let v of [123, 'x', {}]) {
                 rs.push([useWaitToken, 'logDetail', v, throwOf(base({ useWaitToken, getToken: () => '', logDetail: v }))])
-                expected.push([useWaitToken, 'logDetail', v, 'invalid opt.logDetail'])
+                expected.push([useWaitToken, 'logDetail', v, null])
             }
             for (let v of [undefined, null, true, false]) {
                 rs.push([useWaitToken, 'logDetail', v, throwOf(base({ useWaitToken, getToken: () => '', logDetail: v }))])
@@ -102,7 +122,7 @@ describe('unit-client-init', function() {
             }
             for (let v of [123, 'x', true, {}]) {
                 rs.push([useWaitToken, 'funLog', v, throwOf(base({ useWaitToken, getToken: () => '', funLog: v }))])
-                expected.push([useWaitToken, 'funLog', v, 'invalid opt.funLog'])
+                expected.push([useWaitToken, 'funLog', v, null])
             }
             for (let v of [undefined, null, () => {}]) {
                 rs.push([useWaitToken, 'funLog', typeof v, throwOf(base({ useWaitToken, getToken: () => '', funLog: v }))])
@@ -117,7 +137,7 @@ describe('unit-client-init', function() {
             throwOf(base({ useWaitToken: true })),
             throwOf(base({ useWaitToken: true, getToken: null })),
         ]
-        let msg = 'invalid opt.getToken when opt.useWaitToken=true'
+        let msg = 'invalid opt.getToken: must be given when opt.useWaitToken is true'
         assert.strict.deepEqual(rs, [msg, msg])
     })
 
@@ -151,7 +171,7 @@ describe('unit-client-init', function() {
         let expected = []
         let nThrown = 0
         for (let name of names) {
-            for (let v of [123, 'x', true, {}]) {
+            for (let v of [123, 'x', true, {}, agen]) {
                 let m = msgWebdata(name, v)
                 if (m !== null) {
                     nThrown += 1
@@ -221,7 +241,7 @@ describe('unit-client-init', function() {
         }))
         cli.on('error', () => {}) //建立資料同步後輪詢無人監聽之port而失敗, 非本案驗證對象
         try {
-            await waitFor(() => started(cli), { timeout: 40000, interval: 200, msg: '未建立資料同步' })
+            await waitFor(() => started(cli), { timeout: 120000, interval: 200, msg: '未建立資料同步' })
             assert.strict.deepEqual(n > 205, true)
         }
         finally {
@@ -329,13 +349,13 @@ describe('unit-client-init', function() {
     })
 
     it('useWaitToken=true而未給getToken時建構即同步拋錯, 行程無未處理之rejection而自行結束(子行程)', async function() {
-        let r = await runChild(['test/tools/child-client.mjs', 'ctor-throw'], { timeout: 10000 })
-        assert.strict.deepEqual(r.out.trim(), 'THROWN invalid opt.getToken when opt.useWaitToken=true')
+        let r = await runChild(['test/tools/child-client.mjs', 'ctor-throw'])
+        assert.strict.deepEqual(r.out.trim(), 'THROWN invalid opt.getToken: must be given when opt.useWaitToken is true')
         assert.strict.deepEqual([r.exited, r.code], [true, 0])
     })
 
     it('等待token期間呼叫clearBroadcast後, 行程可自行結束(子行程)', async function() {
-        let r = await runChild(['test/tools/child-client.mjs', 'wait-clear'], { timeout: 10000 })
+        let r = await runChild(['test/tools/child-client.mjs', 'wait-clear'])
         assert.strict.deepEqual(r.out.trim(), 'CLEARED checked')
         assert.strict.deepEqual([r.exited, r.code], [true, 0])
     })
