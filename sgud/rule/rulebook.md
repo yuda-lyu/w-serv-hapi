@@ -11,10 +11,12 @@
 | 檔 | 內容 | 條號或節 |
 |---|---|---|
 | `rulebook.md`(本檔) | 總說明、分冊索引、已知限制(L 編號)、破壞性變更紀錄 | 〈已知限制〉、〈破壞性變更紀錄〉 |
-| `rulebook_boot.md` | 選項之擁有與讀取、設定錯誤、建構期 error、資源釋放、port、曝露選項、前端回傳物件、停止 | R1～R6、R9、R10、R12、R17 |
-| `rulebook_auth.md` | 身分關卡之擁有、`opt.apis`、未命中路由之本體、各層檢查、提示、權限表、D1～D6、服務照常 | R13、R18～R24 |
+| `rulebook_boot.md` | 選項之擁有與讀取、設定錯誤、建構期 error、資源釋放、port、曝露選項、前端回傳物件、停止 | R1～R6、R9、R10、R12、R17〔2026-12-30 續拆:本檔現留 R1～R3、R5、R6、R9、R10、R17;其餘見下列各列〕 |
+| `rulebook_stop.md` | 失敗與停止時之資源釋放、停止之範圍與順序 | R4、R12 |
+| `rulebook_auth.md` | 身分關卡之擁有、`opt.apis`、未命中路由之本體、各層檢查、提示、權限表、D1～D6、服務照常、靜態路由不提供上傳暫存夾 | R13、R18～R25 |
 | `rulebook_diag.md` | 自發 error、診斷選項、遮罩、console 出口 | R11、R14～R16 |
-| `rulebook_test.md` | 測試 port 與檔案配置、測試總表、變異驗證紀錄 | R7、R8、〈測試總表〉、〈變異驗證紀錄〉 |
+| `rulebook_test.md` | 測試 port 與檔案配置、測試總表、變異驗證紀錄 | R7、R8、〈測試總表〉、〈變異驗證紀錄〉〔2026-12-30 續拆:本檔現留 R7、R8、〈測試總表〉;其餘見下列各列〕 |
+| `rulebook_mutation.md` | 各輪變異驗證之範圍、結果與等價項 | 〈變異驗證紀錄〉 |
 
 ## 已知限制
 
@@ -31,9 +33,22 @@
 - **L14(設計事實)**:`sysFuncsPublic` 預設三者皆公開(相容),故未顯式設定之部署,無身分者仍可取得函數名稱清單、同步表時間戳並取走自己 clientId 之廣播;嚴格設定由使用方於前端改用帶 token 之元件後顯式為之(JSDoc、README、R13).本套件不訂預設(R1).
 - **L15(已解除,2026-10-30;原待裁示,2026-10-28)**:主控以排程第 161 項裁示改經 wsemi 共用模組:2 處無監聽者之 `console.error` 現經 `maskDiagErr` 遮罩憑證樣式(R15,站點全集與處置見該節);仍存之限制:本套件不持有秘密,不認識之裸字串密碼與 token 不在保證內,錯誤原文與資料值仍可能出現(宜掛 error 監聽);w-conver-hapi 之同型出口(`verifyConn error for apiType[…]`、`listener of event[…] error`)另案.下文為解除前之盤點:`logDetail`、`funLog` 只涵蓋 w-serv-webdata 自身之診斷輸出;本套件自身之 console 輸出站全集 6 處(`rg -n "console\.(log|error)\(" src/*.mjs`),其中 2 處於無 error 監聽者時以 `console.error('[w-serv-hapi]', err)` **原樣輸出 error 事件值**,不經 `logDetail`、`funLog`:`src/WServHapiServer.mjs:337`(伺服端:hapi 之 Error〔啟動失敗、路由衝突,無個資〕,及下層轉送者——w-conver-hapi 之訊息字串〔如 `verifyConn error for apiType[…]: <使用端錯誤訊息>`、`listener of event[…] error: …`〕、w-serv-broadcast 與 w-sync-webdata 之 `{msg, err}`〔可能含 `getUserIdByToken` 之原拒絕值〕)與 `src/WServHapiClient.mjs:319`(前端:`getToken` 之拋出值,可能夾帶 token;下層 `{msg, err}`)——內容視使用端函數之錯誤訊息而定,可能含 token、使用者 id、錯誤原文,且**本套件不遮罩**.其餘 4 處不含個資:`WServHapiServer.mjs:387`(連線數)、`:475`(伺服器 uri)、`WServHapiClient.mjs:366`、`:391`(固定文字 `waiting token...`、`get token`;`useShowLog` 控制).JSDoc 已載明此範圍與「宜掛 error 監聽」.是否改經 `logDetail`／`funLog` 出口(預設只輸出摘要)由主控裁示;下游 README 亦明訂此類輸出不在其涵蓋(使用端應對回傳之事件物件掛 error 監聽,且監聽器不可拋錯).**2026-10-31(排程第 158 項,R16)**:其中「不遮使用者識別與使用端自填之值」之殘餘風險改以預設只輸出安全摘要處理——console 出口預設只輸出 `'[w-serv-hapi] error'` 與 `{from,errType,errCode?}`,`logDetail`／`funLog` 取遮罩後之細節(上述兩站與 4 處 `useShowLog` 資訊行之處置全表見 R16).
 - **L16(已解除,2026-12-28)**:`verifyConn` 回傳非 Promise 之 thenable 時,原兩處結果不同(通訊路由一律拒絕,`apis` 之 `'login'` 等其結果);w-conver-hapi 2.1.88 起通訊路由亦等其結果,兩處相同.
-- **L17(設計事實,2026-12-28 改寫)**:檢查函數之時限只對回傳 Promise 者有效,同步執行中之函數無法中斷.前端 `getToken` 之時限為 `tokenTimeoutMs`(由 w-serv-webdata 讀取),只管輪詢與 `$fapi` 呼叫之取 token;兩處無時限:`useWaitToken: true` 之等待期(只呼叫 1 次,不啟動亦無錯誤),與 w-conver-hapi 為 `authorization` 標頭所作之呼叫(該次不結束即不再輪詢,亦無錯誤).JSDoc 與 README 已載,使用端之 `getToken` 應自行有時限.
+- **L17(設計事實,2026-12-30 改寫)**:檢查函數之時限只對回傳 Promise 者有效,同步執行中之函數無法中斷.前端 `getToken` 之時限為 `tokenTimeoutMs`,由本套件讀取後交 w-serv-webdata(數據與輪詢)與 w-conver-hapi(`authorization` 標頭),兩處之呼叫皆受限;唯一沒有時限者為 `useWaitToken: true` 之等待期(該次之 Promise 不結束即不再呼叫,不建立資料同步亦無錯誤),此為「不設等待上限」之一部分,可用 clearBroadcast 或 clearSync 取消.JSDoc 與 README 已載.
+- **L18(設計事實,2026-12-30)**:`getToken` 回傳可等待而非 Promise 之物件(thenable)時,本套件之等待期等其結果,而 w-serv-webdata 不等候、視為沒有 token,故啟用等待者會於取得 token 後以空 token 送出.JSDoc 與 README 寫明須以 async 函數或 `Promise.resolve()` 包裝;下層之處置見回饋 #11.
+- **L19(設計事實,2026-12-30)**:停止失敗之 error 事件為 `Error`,其訊息同原錯誤,而原錯誤之類別、`code` 與自訂屬性不保留(w-conver-hapi 只以文字告知,回饋 #12).給 `funLog` 者另收到 w-conver-hapi 自己之診斷一則.
 
 ## 破壞性變更紀錄
+
+**晚於 1.1.94(sh1885:靜態路由不提供上傳暫存夾、停止時收尾上傳、token 之型別與時限;R4、R9、R10、R12、R18、R25;不留舊版相容)**
+
+- 依賴:w-conver-hapi `^2.1.92`、w-serv-webdata `^1.1.108`、w-serv-gate `^1.0.7`、wsemi `^1.9.132`.
+- 靜態路由不提供 `pathUploadTemp` 本身與其內之項目,回應與檔案不存在者相同.
+- 伺服端 `stop` 等候進行中之合併(與連線共用約 5 秒),逾時者發一則 error 事件;停止失敗之事件一律為 `Error`.
+- 前端 `tokenTimeoutMs` 亦作用於 `authorization` 標頭之 `getToken`;無效值之提示改由本套件發出(標籤 `[w-serv-hapi WServHapiClient]`).
+- 前端 `useWaitToken: true` 時有限數字視為有效之 token(原只認非空字串),與下層一致.
+- `corsOrigins` 之元素不是字串(含空位)者拋 `invalid opt.corsOrigins[<i>]: must be a string`(原空位被略過,其他由 hapi 拋出 JavaScript 自身之 TypeError);`apis` 有空位者以既有訊息拒絕並指出第幾項.
+- `useInert: false` 時,`apis` 內之 `directory`、`file` 處理函數可用(原啟動失敗).
+- 下層帶入者(每次呼叫至多 1000 個參數、`url` 給了而無效者於建構時拋錯、thenable 之 token 不等候等)與使用端各須改之處見 README〈Breaking changes〉.
 
 **晚於 1.1.92(排程第 1499 項:選項只讀一次、`apis` 之 `gate`、檢查之時限;R17～R23;不留舊版相容)**
 

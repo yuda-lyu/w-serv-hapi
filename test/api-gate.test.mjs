@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'fs'
 import { Readable } from 'stream'
 import { inspect } from 'util'
+import Inert from '@hapi/inert'
 import { captureUnhandled, runServ, isListening, httpReq, rawReq } from './tools/api-serv.mjs'
 import { useTempFolder, removeTempFolder, deferred } from './tools/api-setup.mjs'
 import wPorts from './tools/ports.mjs'
@@ -74,6 +75,8 @@ describe('api-gate', function() {
             ['gate為{ can }(本套件不提供opt.can)', [{ ...a, gate: { can: 'x' } }], 'route: invalid opt.can: must be a function when a route declares { can } (GET /a)'],
             ['元素為空物件', [{}], 'route: invalid defs[0]: must have method and path'],
             ['元素為null', [null], 'route: invalid defs[0]: must be a plain object'],
+            ['陣列有空位', Object.assign([], { 0: { ...a, gate: 'public' }, 2: { ...a, gate: 'public', path: '/c' } }), 'route: invalid defs[1]: must be a plain object'],
+            ['陣列只有空位', new Array(2), 'route: invalid defs[0]: must be a plain object'],
             ['多條皆缺gate, 方法為陣列: 一次列出全部', [a, { ...a, method: ['GET', 'POST'], path: '/b' }], 'route: invalid defs[0].gate, defs[1].gate: must be \'public\', \'login\' or { can: a non-empty string } (GET /a, GET,POST /b)'],
             ['options為函數', [{ ...a, gate: 'login', options: () => ({}) }], 'route: invalid defs[0].options: must be a plain object (GET /a)'],
             ['options.ext.onPreAuth', [{ ...a, gate: 'login', options: { ext: { onPreAuth: { method: () => 'x' } } } }], 'route: invalid defs[0].options.ext.onPreAuth: must not be given (GET /a)'],
@@ -133,6 +136,64 @@ describe('api-gate', function() {
                     return [a.status, a.body, b.status, b.body]
                 })
                 assert.deepEqual(r.out, [200, 'file-a', 401, R.unauthorized])
+            }
+            finally {
+                removeTempFolder(fd)
+            }
+        })
+
+        //規格: opt.useInert「只決定是否提供pathStaticFiles之靜態路由；apis內以directory或file為處理函數之路由不論本值皆可用」
+        it('useInert=false時路由仍可用inert之handler(directory、file): 未登入取不到而登入取得到, 且不提供靜態檔', async function() {
+            let fd = useTempFolder('gate-directory')
+            try {
+                fs.writeFileSync(`${fd}/a.txt`, 'file-a')
+                fs.writeFileSync(`${fd}/index.html`, 'file-index')
+                let kinds = {
+                    directory: { method: 'GET', path: '/dir/{file*}', gate: 'login', handler: { directory: { path: fd } } },
+                    file: { method: 'GET', path: '/one', gate: 'login', handler: { file: `${fd}/a.txt` } },
+                }
+                for (let [kind, p] of [['directory', '/dir/a.txt'], ['file', '/one']]) {
+                    let r = await runServ('gate-def-no-inert', port, { useInert: false, pathStaticFiles: fd, apis: [kinds[kind]], verifyConn: verifyOk }, async () => {
+                        let rs = []
+                        for (let [path, headers] of [[p, H_OK], [p, {}], ['/', H_OK], ['/a.txt', H_OK]]) {
+                            let v = await httpReq(port, { path, headers })
+                            rs.push(v.status === 200 ? v.body : v.status)
+                        }
+                        return rs
+                    })
+                    assert.deepEqual([kind, r.out, r.events], [kind, ['file-a', 401, 404, 404], []])
+                }
+            }
+            finally {
+                removeTempFolder(fd)
+            }
+        })
+
+        it('使用端於建構後立即自行載入inert者不重複載入, 照常啟動; useInert=false而沒有路由需要者不載入', async function() {
+            let fd = useTempFolder('gate-directory')
+            try {
+                fs.writeFileSync(`${fd}/a.txt`, 'file-a')
+                let apis = [{ method: 'GET', path: '/dir/{file*}', gate: 'public', handler: { directory: { path: fd } } }]
+                let early = async ({ wsrv }) => {
+                    let server = await wsrv.getServer()
+                    await server.register(Inert)
+                }
+                for (let useInert of [true, false]) {
+                    let r = await runServ('gate-def-own-inert', port, { useInert, pathStaticFiles: fd, apis }, async () => {
+                        return [(await httpReq(port, { path: '/dir/a.txt' })).body, (await httpReq(port, { path: '/a.txt' })).status]
+                    }, { early })
+                    assert.deepEqual([useInert, r.out, r.events], [useInert, ['file-a', useInert ? 200 : 404], []])
+                }
+                //使用端自訂之處理函數種類(server.decorate)亦為物件, 不屬inert
+                let r = await runServ('gate-def-none-inert', port, { useInert: false, apis: [{ method: 'GET', path: '/x', gate: 'public', handler: () => 'x' }, { method: 'GET', path: '/own', gate: 'public', handler: { own: { v: 'own' } } }] }, async ({ server }) => {
+                    return [Object.keys(server.registrations), (await httpReq(port, { path: '/own' })).body]
+                }, {
+                    early: async ({ wsrv }) => {
+                        let server = await wsrv.getServer()
+                        server.decorate('handler', 'own', (route, { v }) => () => v)
+                    },
+                })
+                assert.deepEqual([r.out, r.events], [[[], 'own'], []])
             }
             finally {
                 removeTempFolder(fd)
@@ -492,6 +553,19 @@ describe('api-gate', function() {
                     return `n=${n}`
                 }
             },
+            {
+                method: 'POST',
+                path: '/raw',
+                gate: 'login',
+                options: { payload: { output: 'stream', parse: false } },
+                handler: async (req) => {
+                    let s = ''
+                    for await (let d of req.payload) {
+                        s += d.toString('latin1')
+                    }
+                    return `${req.headers['content-encoding']}:${s}`
+                }
+            },
         ]
         let A = 'Authorization: Bearer ok\r\n'
         let J = 'Content-Type: application/json\r\n'
@@ -513,6 +587,8 @@ describe('api-gate', function() {
             ['以串流收本體而沒有content-length', `POST /stream HTTP/1.1\r\nHost: a\r\n${A}Transfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\n\r\n`, 411, R.lengthRequired],
             ['以串流收本體而本體有壓縮', `POST /stream HTTP/1.1\r\nHost: a\r\n${A}Content-Encoding: gzip\r\nContent-Length: 6\r\n\r\nnogzip`, 415, R.badMediaType],
             ['以串流收本體而帶content-length且未壓縮(對照)', `POST /stream HTTP/1.1\r\nHost: a\r\n${A}Content-Length: 3\r\n\r\nabc`, 200, 'n=3'],
+            ['以串流收本體且parse為false而本體有壓縮: 不檢查壓縮, 本體原樣交給處理函數', `POST /raw HTTP/1.1\r\nHost: a\r\n${A}Content-Encoding: gzip\r\nContent-Length: 6\r\n\r\nnogzip`, 200, 'gzip:nogzip'],
+            ['以串流收本體且parse為false而沒有content-length', `POST /raw HTTP/1.1\r\nHost: a\r\n${A}Transfer-Encoding: chunked\r\n\r\n1\r\nx\r\n0\r\n\r\n`, 411, R.lengthRequired],
         ]
         it('各情形之狀態碼與本文; 皆不發error事件', async function() {
             let rs = []

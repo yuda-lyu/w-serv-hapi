@@ -2,6 +2,7 @@ import assert from 'assert'
 import fs from 'fs'
 import evem from 'wsemi/src/evem.mjs'
 import WServWebdataClient from 'w-serv-webdata/src/WServWebdataClient.mjs'
+import cvToken from 'w-serv-webdata/src/cvToken.mjs'
 import WServHapiClient from '../src/WServHapiClient.mjs'
 import { waitFor, deferred, runChild } from './tools/api-setup.mjs'
 import wPorts from './tools/ports.mjs'
@@ -13,7 +14,7 @@ let { reserved } = wPorts
  * 驗證前端之建構、等待token、非同步失敗之派發與停止(皆不連線之情境)
  *
  * 規格來源: WServHapiClient之JSDoc
- * - opt.useWaitToken「給予true時getToken為必填，未給時建構即同步拋錯。建構後每100ms呼叫getToken，待其回傳非空字串…才建立資料同步…不設等待上限；
+ * - opt.useWaitToken「給予true時getToken為必填，未給時建構即同步拋錯…建構後每100ms呼叫getToken，待其得到有效之token(非空字串或有限數字，可為以之完成之promise…)才建立資料同步…得到其他值者視為尚無token而繼續等待，不設等待上限…
  *   等待期間呼叫回傳物件之clearBroadcast或clearSync即取消等待…getToken拋錯或reject時發出一則error事件並停止等待；前一次呼叫回傳之promise未結束前不再呼叫」
  * - opt.getToken、opt.getServerMethods、opt.recvData「未給(undefined或null)時取預設；有給但非函數(含async function*)時建構即同步拋錯('invalid opt.<鍵>: must be a function')」
  * - 四個選用回調、logDetail、funLog「給了而型別不對者視為未給，取預設」
@@ -247,6 +248,98 @@ describe('unit-client-init', function() {
         finally {
             stopOf(cli)
         }
+    })
+
+    it('useWaitToken=true時getToken所得之各型別: 非空字串與有限數字(含以之完成之Promise)即建立資料同步, 其餘視為沒有token而繼續等待; 判定與w-serv-webdata送出token時相同', async function() {
+
+        //cases, [值, 是否為有效之token]
+        let cases = [
+            ['token-a', true],
+            [' ', true],
+            ['', false],
+            [0, true],
+            [12345, true],
+            [-1.5, true],
+            [NaN, false],
+            [Infinity, false],
+            [undefined, false],
+            [null, false],
+            [true, false],
+            [10n, false],
+            [{}, false],
+            [['token-a'], false],
+            [Object('token-a'), false],
+            [Object(1), false],
+        ]
+
+        //waitOf, 等到建立資料同步或已連續檢查3次, 回傳是否建立與是否只檢查1次
+        let waitOf = async (get) => {
+            let n = 0
+            let errors = []
+            let cli = new WServHapiClient(base({
+                useWaitToken: true,
+                getToken: () => {
+                    n += 1
+                    return get()
+                },
+            }))
+            cli.on('error', (err) => {
+                errors.push(err)
+            })
+            try {
+                await waitFor(() => started(cli) || n >= 3, { timeout: 5000, interval: 5, msg: '未建立資料同步亦未持續檢查' })
+                return [started(cli), started(cli) || errors.length === 0]
+            }
+            finally {
+                stopOf(cli)
+            }
+        }
+
+        let kinds = [
+            ['同步回傳', (v) => () => v],
+            ['Promise', (v) => () => Promise.resolve(v)],
+            ['async函數', (v) => async () => v],
+            ['可等待之物件', (v) => () => ({ then: (resolve) => resolve(v) })],
+        ]
+        for (let [kind, wrap] of kinds) {
+            let rs = await Promise.all(cases.map(([v]) => waitOf(wrap(v))))
+            assert.strict.deepEqual(rs.map(([b]) => b), cases.map(([, b]) => b), kind)
+            assert.strict.deepEqual(rs.every(([, b]) => b), true, kind)
+        }
+        assert.strict.deepEqual(cases.map(([v]) => cvToken(v) !== ''), cases.map(([, b]) => b))
+    })
+
+    it('useWaitToken=true而getToken回傳之可等待物件以拒絕結束者: 同Promise之reject, 發出一則error事件並停止等待', async function() {
+        let n = 0
+        let errors = []
+        let cli = new WServHapiClient(base({
+            useWaitToken: true,
+            getToken: () => {
+                n += 1
+                return { then: (resolve, reject) => reject('token-reject') }
+            },
+        }))
+        cli.on('error', (err) => {
+            errors.push(err)
+        })
+        try {
+            await waitFor(() => errors.length > 0, { timeout: 5000, msg: '未收到error' })
+            await sleep(300)
+            assert.strict.deepEqual([errors, n, started(cli)], [['token-reject'], 1, false])
+        }
+        finally {
+            stopOf(cli)
+        }
+    })
+
+    it('url給了而無效者建構即同步拋錯, 不論useWaitToken; 未給者取預設', async function() {
+        let msg = 'invalid opt.url: must be an http: or https: URL string without a query or fragment'
+        for (let useWaitToken of [false, true]) {
+            for (let v of ['', 'localhost', 'ftp://localhost', 123, {}, `${url}/?a=1`]) {
+                assert.strict.deepEqual([useWaitToken, v, throwOf(base({ useWaitToken, getToken: () => '', url: v }))], [useWaitToken, v, msg])
+            }
+        }
+        assert.strict.deepEqual([undefined, null].map((v) => throwOf(base({ useWaitToken: true, getToken: () => '', url: v }))), [null, null])
     })
 
     it('getToken於首次檢查即同步拋錯: 該error於建構子回傳後才發出, new之後才掛上之監聽恰收到一則, 並停止等待', async function() {

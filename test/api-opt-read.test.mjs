@@ -49,6 +49,7 @@ describe('api-opt-read', function() {
         port: ['an integer from 1 to 65535', String(reserved.packageDefault)],
         apis: ['an array', '[]'],
         checkTimeoutMs: ['an integer from 1 to 2147483647', '10000'],
+        tokenTimeoutMs: ['an integer from 1 to 2147483647', '10000'],
         useShowLog: ['a boolean', 'true'],
         useWaitToken: ['a boolean', 'false'],
         ...Object.fromEntries(HOOKS.map((k) => [k, ['a function', 'none']])),
@@ -269,6 +270,7 @@ describe('api-opt-read', function() {
         //cases, 各鍵之無效值
         let cases = [
             ['C', 'logDetail', 'true'], ['C', 'funLog', 'fn'], ['C', 'onTrace', 'x'], ['C', 'useShowLog', 'false'],
+            ['C', 'tokenTimeoutMs', 0],
             ...HOOKS.map((k) => ['C', k, agen]),
             ['S', 'logDetail', 'true'], ['S', 'funLog', 'fn'], ['S', 'genTag', 'x'], ['S', 'onTrace', agen],
             ['S', 'port', '0x10'], ['S', 'apis', 'x'], ['S', 'useShowLog', 'false'], ['S', 'checkTimeoutMs', 'x'],
@@ -443,7 +445,7 @@ describe('api-opt-read', function() {
             }
             //own, 本套件自讀之鍵; 其餘交w-serv-webdata者不在此限
             let ownS = ['port', 'corsOrigins', 'useInert', 'pathStaticFiles', 'apis', 'verifyConn', 'checkTimeoutMs', 'apiName', 'pathUploadTemp', 'tokenType', 'sizeSlice', 'sizeMsg', 'maxNodes', 'maxSizeUpload', 'delayForSlice', 'genTag', 'useShowLog', 'onTrace']
-            let ownC = ['url', 'apiName', 'useWaitToken', 'getToken', 'tokenType', 'sizeSlice', 'timeout', 'retryMain', 'retryUpload', 'retryDownload', 'getServerMethods', 'recvData', 'getRefreshState', 'getRefreshTable', 'getBeforeUpdateTableTags', 'getAfterUpdateTableTags', 'useShowLog', 'onTrace']
+            let ownC = ['url', 'apiName', 'useWaitToken', 'getToken', 'tokenTimeoutMs', 'tokenType', 'sizeSlice', 'timeout', 'retryMain', 'retryUpload', 'retryDownload', 'getServerMethods', 'recvData', 'getRefreshState', 'getRefreshTable', 'getBeforeUpdateTableTags', 'getAfterUpdateTableTags', 'useShowLog', 'onTrace']
             let fill = (own, o) => {
                 return { ...Object.fromEntries([...diagKeys, ...own].map((k) => [k, undefined])), ...o }
             }
@@ -509,16 +511,17 @@ describe('api-opt-read', function() {
             }
         })
 
-        it('opt.apis: 建構後增減元素、改寫gate、handler、options皆不影響已註冊者; options.bind保留原參照', async function() {
+        it('opt.apis: 建構後增減元素、改寫gate、handler、options皆不影響已註冊者; 副本至第6層, 更深者沿用原物件; options.bind保留原參照', async function() {
             let bind = { v: 1 }
-            let app = { n: 1 }
+            let app = { n: 1, a4: { a5: { a6: { v: 1, a7: { v: 1 } } } } } //路由為第1層, options為第2層, app為第3層
             app.self = app //自我參照者亦可
             let route = {
                 method: 'POST',
                 path: '/a',
                 gate: 'login',
                 handler: function(req) {
-                    return { v: this.v, same: this === bind, app: req.route.settings.app.n, size: req.payload.x.length }
+                    let { n, a4: { a5: { a6 } } } = req.route.settings.app
+                    return { v: this.v, same: this === bind, app: [n, a6.v, a6.a7.v], size: req.payload.x.length }
                 },
                 options: { bind, app, payload: { maxBytes: 100 } },
             }
@@ -539,10 +542,12 @@ describe('api-opt-read', function() {
                     route.options.payload.maxBytes = 1e6
                     bind.v = 2
                     app.n = 9
+                    app.a4.a5.a6.v = 9
+                    app.a4.a5.a6.a7.v = 9
                     apis.splice(1, 1, { method: 'GET', path: '/added', gate: 'public', handler: () => 'added' })
                 },
             })
-            assert.deepEqual([r.err, r.out], [null, [401, 413, { v: 2, same: true, app: 1, size: 5 }, 200, 404]])
+            assert.deepEqual([r.err, r.out], [null, [401, 413, { v: 2, same: true, app: [1, 1, 9], size: 5 }, 200, 404]])
         })
 
         it('opt.apis之路由其各鍵(含options內者)恰讀一次; 讀取拋錯者拒絕而不含使用端之原文, 不留資源', async function() {
@@ -581,6 +586,34 @@ describe('api-opt-read', function() {
             }
             let r = await runServ('opt-webdata', port, (base) => withGetter({ ...base, ...optTables() }, 'operOrm', thrower))
             assert.deepEqual([r.err && r.err.message, inspect(r.lines).includes(SECRET)], ['invalid opt.operOrm: must be a function when opt.useDbOrm is true', false])
+        })
+
+    })
+
+    describe('陣列類選項之元素', function() {
+
+        //規格: 各陣列類選項之元素無效(含空位)者建構即同步拋錯並指出第幾項, 不拋JavaScript自身之TypeError
+        it('伺服端: 各陣列類選項含空位、null者皆拒絕並指出第幾項, 不綁定port', async function() {
+            let route = { method: 'GET', path: '/a', gate: 'public', handler: () => 'x' }
+            let valid = {
+                corsOrigins: 'http://a.example',
+                apis: route,
+                tableNamesExec: 'tabA',
+                methodsExec: 'select',
+                tableNamesSync: 'tabA',
+                sysFuncsPublic: '[sys:polling]',
+            }
+            for (let [key, v] of Object.entries(valid)) {
+                let holed = [v]
+                holed[2] = v
+                for (let [name, arr] of [['空位', holed], ['null', [v, null]]]) {
+                    let r = await runServ('opt-array-item', port, (base) => ({ ...base, ...optTables(), [key]: arr }))
+                    let name1 = key === 'apis' ? 'route: invalid defs[1]: must be ' : `invalid opt.${key}[1]: must be `
+                    let msg = r.err === null ? null : r.err.message
+                    assert.deepEqual([key, name, String(msg).slice(0, name1.length)], [key, name, name1])
+                }
+            }
+            assert.equal(await isListening(port), false)
         })
 
     })

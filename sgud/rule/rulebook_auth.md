@@ -67,10 +67,13 @@
 4. 建構時先檢查:以 `route` 為空函數之 hapi 伺服器(cors 設定相同)與另一個關卡跑一次 `route(apis)`,使定義錯誤於建構時同步拋出,且早於 w-conver-hapi 建立資料夾;真正之註冊於 `start()` 內、`register(Inert)` 之後.兩次皆由 w-serv-gate 檢查且用同一份建構當下之副本(R17 第 7 點),訊息不改寫,使用端之物件不改動.
 5. 交給 `verifyConn` 之輸入與通訊路由相同:五個鍵 `apiType`、`authorization`、`query`、`headers`、`req` 及其次序;沒有查詢字串時 `query` 為 `''`,沒有標頭時 `authorization` 為 `''`;`apiType` 固定為 `'apis'`.
 6. w-serv-gate 之紀錄出口 `onGateLog`:`verifyConn` 拋錯、reject、逾時者發 `verifyConn error for apiType[apis]: …`(同 w-conver-hapi 之格式,來源別 `verifyConn`);5xx 與送出失敗者以其遮罩後之錯誤發 error 事件(來源別 `route`);`verifyConn` 正常回傳而不是 `true`、4xx、外部模式之警告不發事件亦不輸出.以 `kind` 加 `reason` 判定:處理函數自己拋出 401 之 Boom 時 `kind` 相同而 `reason` 為 `'thrown'`.三個 `reason` 為 w-serv-gate 之固定文字而未載於其 README,由測試守住.
+7. `apis` 內有路由以 `handler: { directory }` 或 `handler: { file }` 回應者(`isInertRoute`),不論 `useInert` 皆於註冊前載入 @hapi/inert;`useInert` 只決定是否提供 `pathStaticFiles` 之靜態路由.一律以 `register(Inert, { once: true })` 載入,使用端已自行載入者不重複載入.處理函數內用 `h.file` 者本套件看不出來,`useInert: false` 時由使用端於建構後立即自行載入.
+8. 陣列有空位者由 w-serv-gate 以其既有訊息拒絕並指出第幾項(R17 第 7 點).
+9. `options.payload.parse` 為 `false` 之路由,w-serv-gate 不檢查壓縮(415),本體原樣交給處理函數;沒有 `content-length` 者仍為 411.
 
 **why**:`apis` 原直接交 hapi,不經 `verifyConn`,驗證與失敗回覆皆由各處理函數自行為之;缺驗證之路由沒有任何訊號.
 
-**盤點**:`rg -n "createServGate\(|gate(Dry)?\.(attach|route)\(" src/WServHapiServer.mjs`(6 處:先檢查 3、正式 3);`rg -n "server\.route\(" src`(恰 1 處,靜態檔).
+**盤點**:`rg -n "createServGate\(|gate(Dry)?\.(attach|route)\(" src/WServHapiServer.mjs`(6 處:先檢查 3、正式 3);`rg -n "server\.route\(" src`(恰 1 處,靜態檔);`rg -n "server\.register\(" src`(恰 1 處,帶 `once`).
 
 | 刻意不套 | 理由 |
 |---|---|
@@ -106,6 +109,10 @@
 | 權杖與憑證之遮罩 | 各層遮罩自己之輸出 | 只經 `getDiag`(R15) |
 | 錯誤出口 | 通訊路由:w-conver-hapi;`apis`:w-serv-gate;使用端自加之路由:hapi | 前兩者匯成同一個 error 事件 |
 | 未命中而帶本體者 | **本套件** | R19 |
+| 靜態路由不提供上傳暫存夾 | 自建之 `/{file*}`:**本套件**(w-conver-hapi 之同一處置只作用於其自建之伺服器);使用端於 `apis` 內以 `directory` 自行指定之夾:使用端 | R25 |
+| 「有效之 token」之判定 | w-serv-webdata | 等待期以相同規則判定(R10 規則 3) |
+| 停止時收尾上傳之背景工作 | w-conver-hapi 之 `stop` | 經該 `stop` 停止(R4、R12) |
+| 每次呼叫之參數個數上限(1000) | w-serv-webdata | 無(JSDoc 與 README 轉述) |
 | 請求目標不含路徑者 | w-conver-hapi | 無 |
 | 沒有設驗證之提示 | `verifyConn`:**本套件**(R21);`getUserIdByToken`:w-serv-webdata | 各一則,不合併 |
 | 無效選項之提示 | 讀該鍵者 | 已定值之鍵由本套件,其餘交 `debug` 由下層(R17) |
@@ -131,7 +138,7 @@
 | 路由 | 誰驗證 |
 |---|---|
 | `POST /api/{main,ulctr,slc,dwgfn,dw}`、`GET /api/dwgf` | `self`:w-conver-hapi 以 `verifyConn` 把關 |
-| `GET /{file*}`(`useInert: true`) | `public` |
+| `GET /{file*}`(`useInert: true`) | `public`;不含上傳暫存夾(R25) |
 | `opt.apis` 各條 | 依其 `gate` |
 
 **測試**:`test/api-gate.test.mjs`(G1、G2、G3).
@@ -165,3 +172,27 @@
 **盤點**:測試之路由表與 R22 之權限表相同(`rg -n "let routes = " test/api-keep-serving.test.mjs`,恰 2 處:規則 1 與規則 2 各一);新增路由者須同時加入.
 
 **測試**:`test/api-keep-serving.test.mjs`(伺服器由 `test/tools/child-serv.mjs` 起,以其後之正常請求為準).
+
+## R25 自建之靜態路由不提供上傳暫存夾
+
+**規則**:
+
+1. `useInert: true` 之靜態路由(`/{file*}`)不提供 `pathUploadTemp` 本身與其內之任何項目,不論該夾在 `pathStaticFiles` 之內或經連結到達;回應(狀態碼、標頭、本體)與檔案不存在者相同.其他靜態檔不受影響.
+2. 以兩者之**實際位置**(wsemi `fsRealPath`、`isPathInside`)判定,不比路徑字串:同一項目可有不同寫法.判定之內容同 w-conver-hapi 之 R41(其只作用於自建之伺服器,亦未匯出判定函數).
+3. 資料夾之網址(根網址或以 `/` 結尾)由 inert 改送其 `index.html`,故該夾與其 `index.html` 一併判定.
+4. 實際位置取不到者(占用等):自該項目往上至靜態夾之各層皆不是連結且位於同一磁碟區者,以路徑與檔案識別判定;途中有連結、另一磁碟區或某層狀態讀不到者無從判定,視為在內.判定過程拋錯者亦視為在內.
+5. 未給 `pathUploadTemp`(`undefined`、`null`)者以 w-conver-hapi 之預設 `./uploadTemp` 判定(預設由測試守住,該預設改變即轉紅);給了而無效者上傳停用而沒有暫存夾,恆為不在內.
+6. 作法為 inert 之 `directory.path` 函數,命中者回空陣列(沒有資料夾可取),由 inert 自己產生 404;使用端之 `onPreResponse` 看到者亦與檔案不存在者相同.
+7. 呼叫 `isPathInside` 一律交 `path`(用到 `byFile` 者另交 `fs`):未給者其於呼叫時以 `process.getBuiltinModule` 取得,Node 20.16、22.3 以前沒有該函數即拋錯,依第 4 點全部靜態檔都不提供.
+
+**why**:暫存夾為內部資料,不是供瀏覽之靜態檔,而靜態夾可以包含它(例如靜態夾設為專案資料夾).
+
+**盤點**:`rg -n "isInUploadTemp|genIsInUploadTemp" src/WServHapiServer.mjs`(定義 1、建立 1、使用 1);`rg -n "isPathInside\(" src`(程式碼內恰 2 處,皆交 `path`);`rg -n "directory: \{" src/WServHapiServer.mjs`(程式碼內恰 1 處,其 `path` 為 `pathStatic`).
+
+| 刻意不套 | 理由(可挑戰) |
+|---|---|
+| `apis` 內由使用端自行指定之 `directory`、`file` | 提供哪一個資料夾由使用端寫明,並以 `gate` 宣告誰能取用;不改變其行為 |
+| 使用端經 `getServer()` 自加之路由 | 不經本套件(R18) |
+| 靜態夾與暫存夾互不包含時之捷徑(w-conver-hapi 之 `bApart`) | 每次請求多取兩次實際位置,實測約 0.2 毫秒,而捷徑須於建構時多判定一次;量測有需要再加 |
+
+**測試**:`test/api-static-upload-temp.test.mjs`(各案以回應與不存在者逐項相同為準,並附其他靜態檔照常之對照).

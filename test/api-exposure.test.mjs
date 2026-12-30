@@ -11,9 +11,9 @@ let { portOf } = wPorts
  * 驗證曝露與存取控制之自用選項(useInert、pathStaticFiles、corsOrigins)之值域
  *
  * 規格來源: WServHapiServer之JSDoc與規則帳本R9
- * - opt.useInert「靜態檔案不經verifyConn，即對所有連線者公開。未給(undefined或null)時取預設；有給但非布林值(如字串'false'、數值0)時建構即同步拋錯('invalid opt.useInert: must be a boolean')，不會退回提供，預設true」
+ * - opt.useInert「靜態檔案不經verifyConn，即對所有連線者公開…未給(undefined或null)時取預設；有給但非布林值(如字串'false'、數值0)時建構即同步拋錯('invalid opt.useInert: must be a boolean')，不會退回提供，預設true」
  * - opt.pathStaticFiles「未給(undefined或null)時取預設；有給但非非空字串時不論useInert皆建構即同步拋錯('invalid opt.pathStaticFiles: must be a non-empty string')，不會改為公開預設資料夾，預設'dist'」
- * - opt.corsOrigins「給予['*']代表允許外部任意網域跨域('*'須單獨出現)。給予單一字串時視為只含該網域之陣列；給予false或[](含只有空字串者)代表停用跨域：不回應CORS標頭…陣列中之空字串會被忽略。未給(undefined或null)時取預設；給予其他值時建構即同步拋錯('invalid opt.corsOrigins: must be false, a string or an array')，不會退回預設；hapi不接受之陣列(如含非字串元素、'*'與其他網域並存)由hapi於建構時同步拋錯…預設['http://localhost']」
+ * - opt.corsOrigins「給予['*']代表允許外部任意網域跨域('*'須單獨出現)。給予單一字串時視為只含該網域之陣列；給予false或[](含只有空字串者)代表停用跨域：不回應CORS標頭…陣列中之空字串會被忽略。未給(undefined或null)時取預設；給予其他值時建構即同步拋錯('invalid opt.corsOrigins: must be false, a string or an array')，不會退回預設；陣列含非字串之元素(含空位)者拋錯並指出第幾項('invalid opt.corsOrigins[<i>]: must be a string')；'*'與其他網域並存者由hapi於建構時同步拋錯…預設['http://localhost']」
  * - R9「檢核早於Hapi與w-conver-hapi之建構, 拋錯時不留任何資源」: 以w-conver-hapi建構時即建立之pathUploadTemp是否存在斷言
  *
  * 各案例之建構一律置於try內, 使建構失敗(含回歸)時仍會關閉佔埠伺服器與刪除暫存資料夾, 而以失敗呈現而非使測試行程掛住
@@ -264,9 +264,22 @@ describe('api-exposure', function() {
         it('hapi不接受之陣列由hapi於建構時同步拋錯, 訊息原樣且無殘留', async function() {
             let r = await throwOf('cors-hapi-star', { corsOrigins: ['*', 'http://a.example'] })
             assert.strict.deepEqual([r.err && r.err.message, r.residue], ['Cannot specify cors.origin * together with other values', false])
-            for (let v of [[123], [null]]) {
-                let { err, residue } = await throwOf('cors-hapi-type', { corsOrigins: v })
-                assert.strict.deepEqual([err instanceof TypeError, residue], [true, false], `corsOrigins[${JSON.stringify(v)}]`)
+        })
+
+        it('陣列含非字串之元素(含空位)時建構即同步拋錯並指出第幾項(以所給陣列計), 無殘留', async function() {
+            let holed = ['http://a.example']
+            holed[2] = 'http://b.example'
+            let cases = [
+                [[123], 0],
+                [[null], 0],
+                [['http://a.example', undefined], 1],
+                [['', {}], 1],
+                [holed, 1],
+                [new Array(1), 0],
+            ]
+            for (let [i, [v, n]] of cases.entries()) {
+                let { err, residue } = await throwOf(`cors-item-${i}`, { corsOrigins: v })
+                assert.strict.deepEqual([i, err && err.message, residue], [i, `invalid opt.corsOrigins[${n}]: must be a string`, false])
             }
         })
 

@@ -10,7 +10,7 @@ let { portOf } = wPorts
  * 驗證前端useWaitToken=true時之連線時機與停止(連線之情境)
  *
  * 規格來源: WServHapiClient之JSDoc
- * - opt.useWaitToken「…待其回傳非空字串(可為promise)才建立資料同步(開始輪詢、取得函數清單與同步表資料)…」
+ * - opt.useWaitToken「…待其得到有效之token(非空字串或有限數字，可為以之完成之promise…)才建立資料同步(開始輪詢、取得函數清單與同步表資料)…」
  * - @returns「回傳事件物件，為w-conver-hapi之前端事件物件，建立資料同步時由w-serv-webdata於同一物件上擴充…停止時呼叫其clearBroadcast與clearSync…
  *   於等待期間取得之函數參照，建立資料同步後呼叫亦轉為w-serv-webdata之同名函數」
  */

@@ -13,7 +13,7 @@ let { portOf, reserved } = wPorts
 
 
 /**
- * 驗證由下層執行之選項確實到達各下層(checkTimeoutMs到達三個下層, 上限類與診斷類到達w-conver-hapi, maxClients到達w-serv-broadcast, 前端tokenTimeoutMs到達w-serv-webdata), 及下層之addTables可經本套件使用
+ * 驗證由下層執行之選項確實到達各下層(checkTimeoutMs到達三個下層, 上限類與診斷類到達w-conver-hapi, maxClients到達w-serv-broadcast, 前端tokenTimeoutMs、debug與四個同步之回調到達w-serv-webdata), 及下層之addTables可經本套件使用
  *
  * 規格來源: WServHapiServer與WServHapiClient之JSDoc, 規則帳本R20(各檢查由哪一層負責)
  * - opt.checkTimeoutMs「作用於verifyConn、getUserIdByToken(含輪詢之反查)、authorizeExec三個函數，每次呼叫各別計時，逾時視為不通過」
@@ -21,7 +21,10 @@ let { portOf, reserved } = wPorts
  * - opt.maxSizeUpload「超過者於寫入任何檔案之前即拒絕，前端收到'file is too large'而不重試」
  * - opt.maxClients「已達上限時新前端之輪詢被拒絕，其error事件之內容含'[sys:polling] too many clients'，已在線者不受影響」
  * - opt.logDetail、opt.funLog「並交給w-serv-webdata與w-conver-hapi」
- * - 前端opt.getToken「等候至多opt.tokenTimeoutMs…逾時者該輪輪詢不送出而發出error事件…該次呼叫不送出而被拒絕，err與拒絕值皆為訊息'getToken timeout'之Error」, opt.tokenTimeoutMs「無效時取預設，opt.debug為true時由w-serv-webdata提示」
+ * - 前端opt.getToken「等候至多opt.tokenTimeoutMs…該輪輪詢不送出而發出error事件…該次函數呼叫不送出而被拒絕，err與拒絕值皆為訊息'getToken timeout'之Error」, opt.tokenTimeoutMs「無效時取預設，opt.debug為true時提示」
+ * - 前端opt.tokenTimeoutMs「須在1至2147483647之內，數字字串亦可」
+ * - 前端opt.debug「並交給w-serv-webdata，getToken得到不可用之型別者由其提示一則」
+ * - 前端opt.getRefreshState「傳入參數為{needToRefresh}」, opt.getRefreshTable「傳入參數為{tableName,timeTag}」, opt.getBeforeUpdateTableTags與opt.getAfterUpdateTableTags「傳入參數為{oldTableTags,newTableTags}」
  * - 前端opt.getServerMethods「本函數只呼叫一次；伺服端其後加入資料表…時，新函數補入同一物件並發出事件addServerMethods({ names })」
  *
  * 各下層自身之邊界由其測試守住, 本檔只驗到達
@@ -262,7 +265,7 @@ describe('api-opt-forward', function() {
 
     })
 
-    describe('tokenTimeoutMs到達w-serv-webdata前端', function() {
+    describe('tokenTimeoutMs到達w-serv-webdata前端(到達w-conver-hapi前端者見api-client-token)', function() {
 
         //isTimeout, 是否為取得token逾時之Error
         let isTimeout = (err) => {
@@ -292,8 +295,8 @@ describe('api-opt-forward', function() {
             }
         })
 
-        it('給錯者: debug為true時由w-serv-webdata提示一則, 未給debug者不提示', async function() {
-            let msg = '[w-serv-webdata WServWebdataClient] invalid opt.tokenTimeoutMs: must be an integer from 1 to 2147483647, using default 10000'
+        it('給錯者: debug為true時由本套件提示恰一則(各下層不重複提示), 未給debug者不提示', async function() {
+            let msg = '[w-serv-hapi WServHapiClient] invalid opt.tokenTimeoutMs: must be an integer from 1 to 2147483647, using default 10000'
             let run = (opt) => {
                 getOptReader.resetWarned()
                 let { lines, restore } = captureConsole()
@@ -312,6 +315,70 @@ describe('api-opt-forward', function() {
                 return lines
             }
             assert.deepEqual([run({}), run({ debug: true })], [[], [['warn', msg]]])
+            //範圍之兩端: 1與2147483647為有效而不提示, 超過者同給錯
+            for (let [v, lines] of [[1, []], ['1', []], [2147483647, []], [2147483648, [['warn', msg]]]]) {
+                assert.deepEqual([v, run({ debug: true, tokenTimeoutMs: v })], [v, lines])
+            }
+        })
+
+    })
+
+    describe('前端之debug與四個同步之回調到達w-serv-webdata前端', function() {
+
+        it('debug為true而getToken得到不可用之型別者: 由其提示恰一則而不含所得之值; 未給debug、沒有token或有效者不提示', async function() {
+            let srv = await startServer({ name: 'forward-client-debug', port })
+            let run = async (token, opt) => {
+                getOptReader.resetWarned()
+                let msgs = []
+                let c = startClient({ port, optClient: { retryMain: 0, getToken: () => token, funLog: (msg) => msgs.push(msg), ...opt } })
+                try {
+                    let fapi = await c.methods
+                    await fapi.tabA.select()
+                }
+                finally {
+                    c.stop()
+                }
+                return msgs
+            }
+            try {
+                let msg = '[w-serv-webdata WServWebdataClient] invalid opt.getToken: must be a function that returns or resolves to a string or a finite number, using default an empty token'
+                for (let [token, opt, expected] of [
+                    [{ k: 'value-1' }, { debug: true }, [msg]],
+                    [{ k: 'value-1' }, {}, []],
+                    [null, { debug: true }, []],
+                    ['token-1', { debug: true }, []],
+                ]) {
+                    assert.deepEqual([token, opt, await run(token, opt)], [token, opt, expected])
+                }
+            }
+            finally {
+                await srv.stop()
+            }
+        })
+
+        it('四個回調各收到所載之參數', async function() {
+            let srv = await startServer({ name: 'forward-client-hooks', port })
+            let kpKeys = {
+                getRefreshState: ['needToRefresh'],
+                getRefreshTable: ['tableName', 'timeTag'],
+                getBeforeUpdateTableTags: ['oldTableTags', 'newTableTags'],
+                getAfterUpdateTableTags: ['oldTableTags', 'newTableTags'],
+            }
+            let seen = {}
+            let hooks = Object.fromEntries(Object.keys(kpKeys).map((k) => {
+                return [k, (msg) => {
+                    seen[k] = kpKeys[k].filter((key) => key in msg)
+                }]
+            }))
+            let c = startClient({ port, optClient: { retryMain: 0, ...hooks } })
+            try {
+                await waitFor(() => Object.keys(seen).length === 4, { interval: 20, timeout: 5000, msg: '四個回調未全部收到' })
+                assert.deepEqual(seen, kpKeys)
+            }
+            finally {
+                c.stop()
+                await srv.stop()
+            }
         })
 
     })

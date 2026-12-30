@@ -54,6 +54,9 @@ let alloc = [
     ['api-opt-read', 1, '伺服端各情境依序共用(建構拋錯者不綁定); 前端情境指向reserved.closed'],
     ['api-opt-forward', 1, '各情境依序共用'],
     ['api-keep-serving', 1, '供伺服器子行程, 各情境依序共用'],
+    ['api-static-upload-temp', 1, '各情境依序共用(含子行程)'],
+    ['api-serv-stop', 1, '各情境依序共用'],
+    ['api-client-token', 1, '各情境依序共用'],
 ]
 
 //segs, 依 alloc 之順序自 base 起配發, 逐號跳過保留區; 各檔所得列於 ports

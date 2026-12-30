@@ -37,13 +37,25 @@ A wrapper hapi for data control and synchronization between nodejs and browser.
 * `w-serv-hapi-server`: for nodejs server
 * `w-serv-hapi-client`: for nodejs and browser client
 
+## Address of the service
+The frontend option `url` is the path where the service is, **without the file name of the page**. A page which is served from the same place as the service can take it from its own address:
+
+```alias
+url: window.location.origin + window.location.pathname.replace(/[^/]*$/, ''),
+```
+
+It gives `https://example.com/app/` for a page opened as `https://example.com/app/` or as `https://example.com/app/index.html`. The last part of the path is taken as a file name when it does not end with `/`, as for the relative links of the page; when that part is not a file name (for example with a router which changes the path of the page), give a fixed `url`.
+
+A `url` which is given but is not an `http:` or `https:` address, or which has a query, a fragment, a username or a password, throws when the frontend is constructed. When it is not given, `http://localhost:8080` is used.
+
 ## Identity verification
 `w-serv-hapi` does not verify tokens. It only calls the functions you inject at each gate; when a function is not injected, the default is to allow or to treat the caller as having no identity (`verifyConn` not given allows every connection, `getUserIdByToken` defaults to returning an empty string). You must verify completely on your own:
 * `verifyConn`: verifies the token of the connection (the user exists in your system, is enabled, and is authorized by the deployer). It is called on every communication route (including upload and download) and on the routes of `opt.apis` whose `gate` is `'login'`, before the body of the request is read. Only a result which is strictly `true` passes. When it is not given (or its name is misspelled), every request is accepted, and one notice is printed at construction: `[w-serv-hapi] no verification is set, anyone who can connect can use this service; set opt.verifyConn to require it`. Give `verifyConn: () => true` when the service is public on purpose.
 * `getUserIdByToken`: resolves the executing identity from the token the frontend sends (the value of the frontend `getToken`, carried in the fixed key `__sysToken__` of every request, including the polling of the realtime synchronization; the polling of a frontend component published earlier carries no token, is treated as having no identity, and is not looked up). **This is the step that verifies the identity**, so it must be as complete as `verifyConn`: do not only decode the token or only look up the id. The token of this function comes from the request body, a different source than the one `verifyConn` verifies, so both identities must be fully verified.
 * `authorizeExec`: authorizes table operations (denied by default; allow by an explicit whitelist of methods).
 * **Time limit**: `verifyConn`, `getUserIdByToken` and `authorizeExec` must finish within `checkTimeoutMs` (default 10000 milliseconds, counted for each call). A check which throws, rejects or does not finish in time is refused and reported by one `error` event. The limit works only when the function returns a promise: a synchronous function can not be interrupted.
-* **Time limit of the frontend `getToken`**: a promise returned by `getToken` is waited for at most `tokenTimeoutMs` (frontend option, default 10000 milliseconds, counted for each call) before a polling or a call of a function is sent. When it is not settled in time, that polling is skipped with one `error` event `{ msg: '[sys:polling] error', err }`, and that call is rejected; `err` and the rejected value are an `Error` with the message `getToken timeout`. `getToken` is called again at the next polling and the next call. The limit does not cover two places: the call of `getToken` for the headers of the request (made by `w-conver-hapi`), and the waiting of `useWaitToken: true`. A promise which is never settled there stops the polling, or leaves that call without a result, and nothing is reported, so let `getToken` always settle its promise.
+* **What the frontend `getToken` can return**: a string or a finite number (sent as its text), or a promise of one of them. Return an empty string, `undefined` or `null` when there is no token. Do not return a value of another type: `getUserIdByToken` gets an empty string for it. An object which can be awaited but is not a promise must be wrapped by an `async` function or by `Promise.resolve()`. The token is also sent in a header, so it can contain only the characters which an HTTP header can carry (the tab, `0x20` to `0x7E`, `0x80` to `0xFF`): with any other character the request is not sent and fails with `invalid token from opt.getToken: must contain only characters allowed in an HTTP header`. Encode such a token, for example with `encodeURIComponent`.
+* **Time limit of the frontend `getToken`**: a promise returned by `getToken` is waited for at most `tokenTimeoutMs` (frontend option, default 10000 milliseconds, counted for each call). `getToken` is called twice for a request. When the token for the data is not ready in time, that polling is skipped with one `error` event `{ msg: '[sys:polling] error', err }`, and that call of a function is rejected; `err` and the rejected value are an `Error` with the message `getToken timeout`. When the token for the header is not ready in time, that attempt fails with one `error` event and is retried as usual (`retryMain` and the like). `getToken` is called again at the next attempt, the next polling and the next call. The limit does not cover the waiting of `useWaitToken: true`: a promise which is never settled there keeps the frontend waiting and nothing is reported.
 * `apis`: every route declares by its key `gate` who verifies it (see *Routes in `opt.apis`*). `kpFunExt` functions do not pass through `authorizeExec`: guard each of them yourself, including role or membership checks at the function level.
 * `sysFuncsPublic`: decides which system functions (`[sys:getFuncList]`, `[sys:getTableTags]`, `[sys:polling]`) may be called without an identity (see Upgrade Notes).
 
@@ -64,6 +76,10 @@ apis: [
 
 The routes are checked and registered by `w-serv-gate`. A route without `gate`, or with a setting which can not be used (for example `options` as a function, `config`, `options.ext.onPreAuth`, `options.cors.origin`; all of them are listed in the README of `w-serv-gate`, section 〈路由之宣告〉), throws when the server is constructed. Routes with a missing or wrong `gate` are all listed in one message, for any other problem only the first route is named, and `defs[<i>]` is `opt.apis[<i>]`: `route: invalid defs[0].gate: must be 'public', 'login' or { can: a non-empty string } (GET /a)`. `opt.can` and `opt.allowedOrigins`, which these messages may mention, are not options of `w-serv-hapi`: only the two values above can be used, and cross-origin access is always set by `opt.corsOrigins`. A path which conflicts with another route is rejected when the server starts (`ready` rejects).
 
+The routes are copied when the server is constructed: plain objects and arrays are copied level by level, at most 6 levels, where the object of the route is the first one. What is deeper, and what is not a plain object (an instance of a class, `Date`, `Map` and so on), is the original object: do not change it before `ready` is finished.
+
+A handler object of `@hapi/inert`, `handler: { directory: ... }` or `handler: { file: ... }`, can be used whatever `opt.useInert` is: `useInert` only decides whether the files of `pathStaticFiles` are served to everyone. To use `h.file` in a handler function with `useInert: false`, register `@hapi/inert` on the server returned by `getServer` right after the construction; it is not registered twice.
+
 A failure on these routes is answered with a fixed JSON body `{ err, code }` which never contains the text of the error:
 
 | Case | Status | `code` | `error` event |
@@ -75,7 +91,7 @@ A failure on these routes is answered with a fixed JSON body `{ err, code }` whi
 | body larger than the limit, sent with `content-length` (without it the connection is closed and no reply is sent) | 413 | `bodyTooLarge` | none |
 | body not received in time | 408 | `bodyTimeout` | none |
 | `options.payload.output: 'stream'` and the request has no `content-length` | 411 | `lengthRequired` | none |
-| `options.payload.output: 'stream'` and the body is compressed | 415 | `badMediaType` | none |
+| `options.payload.output: 'stream'` and the body is compressed (not checked with `options.payload.parse: false`: the handler gets the body as it was sent) | 415 | `badMediaType` | none |
 | the handler throws or rejects, or returns an `Error` or `undefined` | 500 | `handlerError` | one |
 | the returned value can not be serialized | 500 | `badResponse` | one |
 | `options.timeout.server` exceeded | 503 | `unavailable` | one |
@@ -86,7 +102,13 @@ A failure on these routes is answered with a fixed JSON body `{ err, code }` whi
 * A client which is still sending its body when the request is refused may only see the connection closed.
 * An `onPreResponse` extension of your own (`server.ext`) is not called for these failures when it is registered after `ready`. When it is registered right after the construction, it receives the Boom; if it replaces the Boom with a normal response, that response is sent and no `error` event is emitted.
 * Routes you add to the server returned by `getServer` are not checked and not verified: they behave as in hapi, and so do static files, preflight requests and requests without a body which match no route. A request which has a body and matches no route gets the same 404 as in hapi (400 when the path can not be decoded), but before its body is received, and the connection is closed.
+* The folder `pathUploadTemp` and everything in it is not served by the static route (`useInert: true`), whether or not it is inside `pathStaticFiles`: the reply is the same as for a file which does not exist. The other static files are served as usual. To give an uploaded file to a browser, use the `download` event.
 * A request whose body is followed by more content which is not valid HTTP gets 400 (or the reply with which that route refuses it), and the service keeps working. This holds for every route of the server.
+
+## Retries, number of arguments and stopping
+* A request whose transfer fails is sent again `retryMain` times (frontend option, default 3). **A retry runs the backend function once more**: when only the reply was lost, the function has already finished. For an operation which must not run twice, make it safe to repeat, or set `retryMain: 0`.
+* A call takes at most 1000 arguments (for every function); more are refused with `invalid input: must be an array with at most 1000 elements`. Give many values as one array.
+* `stop` of the server sends the waiting replies of uploaded slices at once and waits for the merges in progress and for the requests in progress, about 5 seconds in total. When the merges are not finished in time, one `error` event is emitted and `stop` is fulfilled; the merge is not interrupted.
 
 ## Adding tables at run time
 With `useDbOrm: true`, tables can be added while the server is running: put the ORM instance into the same `kpOrm` object which was given at construction, then call `addTables` of the instance returned by `getInstWConverServer()`. Frontends which are online get the new functions and the data without reloading.
@@ -815,6 +837,29 @@ let cli = new WServHapiClient({
 ```
 
 ## Breaking changes
+
+### Static files and `pathUploadTemp`, stopping, types and time limit of the token (after 1.1.94)
+Requires `w-serv-webdata ^1.1.108`, `w-conver-hapi ^2.1.92`, `w-serv-gate ^1.0.7` and `wsemi ^1.9.132`.
+
+Server:
+* **`pathUploadTemp` is not served as static files**: when `pathStaticFiles` contains it or is the same folder, the static route (`useInert: true`) answers every address inside it, and the address of the folder itself, with the same 404 as for a file which does not exist. If a page loads uploaded files from there, give them with the `download` event, or copy them to another folder of `pathStaticFiles`.
+* **A static file behind a link whose real location can not be read is answered as not existing**, for example while another program is using it. As soon as it can be read it is served as usual. Files which are not behind a link are not affected.
+* **`stop` waits for the merges of uploaded files**: its promise is fulfilled after the merges in progress have finished, within about 5 seconds in total, and one `error` event is emitted when a merge is not finished in time. The `error` event of a failed stop is an `Error` with the message of the original one: compare the message, not the object or its `code`.
+* **Routes of `opt.apis` with `handler: { directory }` or `handler: { file }` can be used with `useInert: false`**: the server used to fail to start. You do not have to register `@hapi/inert` by yourself; if you do, do it right after the construction.
+* **An element of `opt.corsOrigins` which is not a string throws `invalid opt.corsOrigins[<i>]: must be a string`**, also for an empty slot of the array (it used to be ignored); the others used to throw a `TypeError` of JavaScript. An empty slot in `opt.apis` throws `route: invalid defs[<i>]: must be a plain object` (it used to throw a `TypeError` of JavaScript). Remove such elements.
+* **A `pre` or `ext` item of a route in `opt.apis` which is not a plain object** (for example an instance of a class) is handled like a plain one when its function throws or rejects: 500 `handlerError` and one `error` event. It used to be left to hapi, which did not always answer with a failure. To continue after a failure of `pre`, let its `failAction` return the value for `req.pre`.
+
+Frontend:
+* **`tokenTimeoutMs` also limits the `getToken` which is called for the header of a request**: the attempt fails with `getToken timeout`, emits one `error` event and is retried. When `getToken` needs more than 10 seconds, increase `tokenTimeoutMs`. The notice of a wrong value (with `opt.debug: true`) now starts with `[w-serv-hapi WServHapiClient]`.
+* **`useWaitToken: true` accepts a finite number as a token** and waits for every object which can be awaited, not only for a promise; both used to be taken as "no token yet". If you return `0` for "no token", return an empty string instead. For a value sent as the token, wrap an object which is not a promise by an `async` function or by `Promise.resolve()`.
+* **An invalid `url` throws at construction** (see *Address of the service*). A value which is not a string and the empty string used to mean the default address; remove the key instead. A username or a password in the address is refused too: give the identity by `getToken`.
+* **A token which an HTTP header can not carry is refused** (see *Identity verification*): remove line breaks, or encode the token and decode it in `verifyConn`.
+
+Server and frontend:
+* **At most 1000 arguments for a call**: change `fapi.ext(...rows)` to `fapi.ext(rows)`, and let the function on the server take an array.
+* **Every typed array, `DataView` and `Buffer` arrives as the same type**, also inside objects and arrays; most of them used to arrive as ordinary objects. Remove the code which converts them back, and update the server and the frontend together: a side of a previous version can not read these types.
+
+The rest is in 〈Breaking changes〉 of the READMEs of `w-conver-hapi` (after 2.1.89) and `w-serv-webdata` (after 1.1.106).
 
 ### Routes of `opt.apis` declare who verifies them, stricter options, time limits (after 1.1.92)
 Requires `w-serv-webdata ^1.1.105`, `w-conver-hapi ^2.1.88`, `w-serv-gate ^1.0.3` and `wsemi ^1.9.128`.
