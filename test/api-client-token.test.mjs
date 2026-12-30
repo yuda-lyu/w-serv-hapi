@@ -123,9 +123,11 @@ describe('api-client-token', function() {
             ['以數字完成之Promise', async () => 6.5, '6.5'],
             ['async函數回傳可等待之物件', async () => ({ then: (resolve) => resolve('tk-c') }), 'tk-c'],
             ['以Promise.resolve包裝可等待之物件', () => Promise.resolve({ then: (resolve) => resolve('tk-d') }), 'tk-d'],
+            ['可等待之物件', () => ({ then: (resolve) => resolve('tk-e') }), 'tk-e'],
+            ['以數字完成之可等待之物件', () => ({ then: (resolve) => setTimeout(() => resolve(77), 5) }), '77'],
         ]
         for (let useWaitToken of [false, true]) {
-            it(`useWaitToken為${useWaitToken}: 字串與有限數字及以之完成之Promise皆可用`, async function() {
+            it(`useWaitToken為${useWaitToken}: 字串與有限數字及以之完成之Promise、可等待之物件皆可用`, async function() {
                 let { srv, seen } = await serve(`types-${useWaitToken}`)
                 try {
                     let rs = []

@@ -112,7 +112,7 @@
 
 1. getToken、getServerMethods、recvData 未給(undefined、null)取預設,有給而非函數(含 `async function*`)時建構即同步拋 `invalid opt.<名>: must be a function`(改用預設會使身分或資料無聲遺失);useWaitToken=true 而未給 getToken 時同步拋 `invalid opt.getToken: must be given when opt.useWaitToken is true`.兩種 useWaitToken 皆同一通道.四個選用回調(getRefreshState、getRefreshTable、getBeforeUpdateTableTags、getAfterUpdateTableTags)與 onTrace 給錯者視為未給(R17).
 2. 回傳 w-conver-hapi 前端之事件物件(其建構不連線、不起計時器),於回傳前即建立;useWaitToken=false 時於建構子內同步建立資料同步(w-serv-webdata 於同一物件上擴充),true 時延後至取得 token.
-3. 等待 token:每 100ms 呼叫 getToken,一律 `await` 其回傳值(不先以型別判定是否須等待),得到非空字串或有限數字即建立資料同步,其他值視為尚無 token 而續等;不設次數上限,亦不設每次之時限(`tokenTimeoutMs` 不作用於等待期,見 L17);前一次之 promise 未結束前不再呼叫;首次檢查於建構子回傳後.「有效之 token」之判定與 w-serv-webdata 相同(其 `src/cvToken.mjs`:字串原樣、有限數字轉為文字、其餘為空字串),兩者不同即出現「等到了卻以空 token 送出」或「永遠等不到」.getToken 拋錯或 reject 時發一則 error 事件(內容為其拋出值)並停止等待.
+3. 等待 token:每 100ms 呼叫 getToken,一律 `await` 其回傳值(不先以型別判定是否須等待),得到非空字串或有限數字即建立資料同步,其他值視為尚無 token 而續等;不設次數上限,亦不設每次之時限(`tokenTimeoutMs` 不作用於等待期,見 L17);前一次之 promise 未結束前不再呼叫;首次檢查於建構子回傳後.「有效之 token」之判定與下層送出時相同(w-serv-broadcast 之 `src/cvToken.mjs`,w-serv-webdata 亦用之:字串原樣、有限數字轉為文字、其餘為空字串),兩者不同即出現「等到了卻以空 token 送出」或「永遠等不到」.getToken 拋錯或 reject 時發一則 error 事件(內容為其拋出值)並停止等待.
 4. clearBroadcast、clearSync 於回傳前即掛上:等待期間呼叫任一者即取消等待(清除計時器,其後 getToken 之結果不再作用、不發 error);建立資料同步後物件上之同名函數為 w-serv-webdata 所提供,等待期間取得之參照轉呼叫之.名稱沿用下游(R4).建立資料同步後之停止範圍見 R12.
 5. 本套件自發之 error(等待期間 getToken 之拋錯、建立資料同步之非預期例外)於回傳物件無 error 監聽者時改以 console.error 輸出(前綴 `[w-serv-hapi]`),有監聽者時經 evEmit 派發(R11).同一物件上下層各自之 error 依其自身之政策:w-serv-broadcast、w-sync-webdata 無監聽者時 console.error,w-conver-hapi、w-serv-webdata 無監聽者時不輸出(本套件不攔截下層之派發).
 

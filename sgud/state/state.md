@@ -4,8 +4,8 @@
 
 ## 版本與相依
 
-- 套件版本(package.json):1.1.94;本檔所記之程式晚於 1.1.94.發布與升版由使用者或主控處理.
-- 相依:w-conver-hapi ^2.1.92、w-serv-gate ^1.0.7、w-serv-webdata ^1.1.108(帶入 w-serv-broadcast 1.1.95)、wsemi ^1.9.132;devDependencies:w-orm-lowdb ^1.0.120、w-package-tools ^1.1.49.
+- 套件版本(package.json):1.1.95;本檔所記之程式晚於 1.1.95.發布與升版由使用者或主控處理.
+- 相依:w-conver-hapi ^2.1.92、w-serv-gate ^1.0.7、w-serv-webdata ^1.1.109(帶入 w-serv-broadcast 1.1.96)、wsemi ^1.9.132;devDependencies:w-orm-lowdb ^1.0.120、w-package-tools ^1.1.49.
 - dist 由發布流程重建(內嵌下層).
 
 ## 功能現況
@@ -24,14 +24,18 @@
 | stop 與資源釋放 | R4、R12 | api-options、api-client-stop、api-serv-stop | 完成;經 w-conver-hapi 之 `stop`,等待中之切片回應與進行中之合併隨之收尾;失敗事件之內容見 L19 |
 | process 全域監聽不註冊 | R6 | api-options | 完成 |
 | 曝露與存取控制選項(useInert、pathStaticFiles、corsOrigins) | R9 | api-exposure、api-cors | 完成 |
-| 前端(url、useWaitToken、getToken、停止) | R10、R11、R12 | unit-client-init、api-client-wait-token、api-client-token、api-client-stop、api-error-listener | 完成;token 為字串或有限數字,判定與 w-serv-webdata 相同;thenable 見 L18 |
+| 前端(url、useWaitToken、getToken、停止) | R10、R11、R12 | unit-client-init、api-client-wait-token、api-client-token、api-client-stop、api-error-listener | 完成;token 為字串或有限數字,判定與 w-serv-webdata 相同,亦可為以之完成之 Promise 或 thenable |
 | 身分驗證責任與系統函數關卡(`sysFuncsPublic`) | R13 | api-sys-funcs、api-sync-authorize、api-authorize | 完成:預設三者皆公開(相容);輪詢之身分與 clientId 綁定,由無身分變有身分者下一輪即放行 |
 | 診斷輸出:預設只輸出安全摘要,`logDetail`、`funLog` 取細節;遮罩由 wsemi 單一擁有;error 監聽器拋錯之通報同受控制 | R11、R14、R15、R16 | api-diaglog、api-diaglog-console、api-diaglog-mask、api-error-listener | 完成;兩鍵同時作用於本套件、w-serv-webdata、w-conver-hapi |
 | 測試 port 配發 | R7 | unit-ports | 完成 |
 
 跨套件規格〈服務端之檢測原則〉D1～D6 之現況見 R23.
 
-## 最近一次驗證(sh1885,2026-12-30)
+## 最近一次驗證(2026-12-30,晚於 1.1.95)
+
+- 相依:w-conver-hapi 2.1.92、w-serv-webdata 1.1.109、w-serv-broadcast 1.1.96、w-serv-gate 1.0.7、wsemi 1.9.132.全套 355 案通過,0 失敗;`getToken` 回傳非 Promise 之可等待物件者,標頭與數據所帶之 token 相同(兩種 `useWaitToken`).
+
+## 前一次驗證(sh1885,2026-12-30)
 
 - 相依:w-conver-hapi 2.1.92、w-serv-webdata 1.1.108、w-serv-broadcast 1.1.95、w-serv-gate 1.0.7、wsemi 1.9.132;Node 26.15.1.
 - 全套(`test/*.test.mjs`):355 案通過,0 失敗;新增與改動之測試之紅綠對照見 `sgud/rule/rulebook_mutation.md`.
@@ -47,7 +51,7 @@
 - 使用方須顯式設定 `sysFuncsPublic` 才收緊(L14);換成他人身分須重建前端連線(L13).
 - 本套件不持有秘密,不認識之裸字串密碼與 token、不含憑證樣式之錯誤原文與使用端自填之值不在 `logDetail` 細節輸出之遮罩保證內(預設只輸出安全摘要,R16).
 - 不轉交 w-conver-hapi 前端之 `onTrace`(重試與合併輪詢事件):與本套件之 `onTrace` 同名而事件不同;使用端有需要時再以另一名稱提供(主控裁定 2026-12-30).
-- 前端 `useWaitToken: true` 之等待期沒有時限(L17);`getToken` 回傳非 Promise 之 thenable 者須自行包裝(L18,回饋 #11).
+- 前端 `useWaitToken: true` 之等待期沒有時限(L17).
 - 停止失敗之 error 事件只保留訊息文字(L19,回饋 #12).
 - 靜態路由對上傳暫存夾之判定與 w-conver-hapi 各有一份(R25,回饋 #13);任一方調整時須一併核對.
 - 其餘已知限制見帳本 L2、L9～L12.

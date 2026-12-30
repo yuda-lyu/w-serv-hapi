@@ -34,10 +34,15 @@
 - **L15(已解除,2026-10-30;原待裁示,2026-10-28)**:主控以排程第 161 項裁示改經 wsemi 共用模組:2 處無監聽者之 `console.error` 現經 `maskDiagErr` 遮罩憑證樣式(R15,站點全集與處置見該節);仍存之限制:本套件不持有秘密,不認識之裸字串密碼與 token 不在保證內,錯誤原文與資料值仍可能出現(宜掛 error 監聽);w-conver-hapi 之同型出口(`verifyConn error for apiType[…]`、`listener of event[…] error`)另案.下文為解除前之盤點:`logDetail`、`funLog` 只涵蓋 w-serv-webdata 自身之診斷輸出;本套件自身之 console 輸出站全集 6 處(`rg -n "console\.(log|error)\(" src/*.mjs`),其中 2 處於無 error 監聽者時以 `console.error('[w-serv-hapi]', err)` **原樣輸出 error 事件值**,不經 `logDetail`、`funLog`:`src/WServHapiServer.mjs:337`(伺服端:hapi 之 Error〔啟動失敗、路由衝突,無個資〕,及下層轉送者——w-conver-hapi 之訊息字串〔如 `verifyConn error for apiType[…]: <使用端錯誤訊息>`、`listener of event[…] error: …`〕、w-serv-broadcast 與 w-sync-webdata 之 `{msg, err}`〔可能含 `getUserIdByToken` 之原拒絕值〕)與 `src/WServHapiClient.mjs:319`(前端:`getToken` 之拋出值,可能夾帶 token;下層 `{msg, err}`)——內容視使用端函數之錯誤訊息而定,可能含 token、使用者 id、錯誤原文,且**本套件不遮罩**.其餘 4 處不含個資:`WServHapiServer.mjs:387`(連線數)、`:475`(伺服器 uri)、`WServHapiClient.mjs:366`、`:391`(固定文字 `waiting token...`、`get token`;`useShowLog` 控制).JSDoc 已載明此範圍與「宜掛 error 監聽」.是否改經 `logDetail`／`funLog` 出口(預設只輸出摘要)由主控裁示;下游 README 亦明訂此類輸出不在其涵蓋(使用端應對回傳之事件物件掛 error 監聽,且監聽器不可拋錯).**2026-10-31(排程第 158 項,R16)**:其中「不遮使用者識別與使用端自填之值」之殘餘風險改以預設只輸出安全摘要處理——console 出口預設只輸出 `'[w-serv-hapi] error'` 與 `{from,errType,errCode?}`,`logDetail`／`funLog` 取遮罩後之細節(上述兩站與 4 處 `useShowLog` 資訊行之處置全表見 R16).
 - **L16(已解除,2026-12-28)**:`verifyConn` 回傳非 Promise 之 thenable 時,原兩處結果不同(通訊路由一律拒絕,`apis` 之 `'login'` 等其結果);w-conver-hapi 2.1.88 起通訊路由亦等其結果,兩處相同.
 - **L17(設計事實,2026-12-30 改寫)**:檢查函數之時限只對回傳 Promise 者有效,同步執行中之函數無法中斷.前端 `getToken` 之時限為 `tokenTimeoutMs`,由本套件讀取後交 w-serv-webdata(數據與輪詢)與 w-conver-hapi(`authorization` 標頭),兩處之呼叫皆受限;唯一沒有時限者為 `useWaitToken: true` 之等待期(該次之 Promise 不結束即不再呼叫,不建立資料同步亦無錯誤),此為「不設等待上限」之一部分,可用 clearBroadcast 或 clearSync 取消.JSDoc 與 README 已載.
-- **L18(設計事實,2026-12-30)**:`getToken` 回傳可等待而非 Promise 之物件(thenable)時,本套件之等待期等其結果,而 w-serv-webdata 不等候、視為沒有 token,故啟用等待者會於取得 token 後以空 token 送出.JSDoc 與 README 寫明須以 async 函數或 `Promise.resolve()` 包裝;下層之處置見回饋 #11.
+- **L18(已解除,2026-12-30)**:`getToken` 回傳可等待而非 Promise 之物件(thenable)時,原本套件之等待期等其結果而 w-serv-webdata 不等候、視為沒有 token;w-serv-webdata 1.1.109 起亦等其結果,標頭、數據與輪詢三處相同(`api-client-token` 之〈可回傳之型別〉守住).
 - **L19(設計事實,2026-12-30)**:停止失敗之 error 事件為 `Error`,其訊息同原錯誤,而原錯誤之類別、`code` 與自訂屬性不保留(w-conver-hapi 只以文字告知,回饋 #12).給 `funLog` 者另收到 w-conver-hapi 自己之診斷一則.
 
 ## 破壞性變更紀錄
+
+**晚於 1.1.95(`getToken` 回傳之 thenable;R12、L18)**
+
+- 依賴:w-serv-webdata `^1.1.109`.
+- `getToken` 回傳非 Promise 之 thenable 者,放入數據與輪詢時亦等其結果,先前於該兩處視為沒有 token.
 
 **晚於 1.1.94(sh1885:靜態路由不提供上傳暫存夾、停止時收尾上傳、token 之型別與時限;R4、R9、R10、R12、R18、R25;不留舊版相容)**
 
