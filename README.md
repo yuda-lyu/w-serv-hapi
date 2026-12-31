@@ -838,6 +838,10 @@ let cli = new WServHapiClient({
 
 ## Breaking changes
 
+### Options whose reading throws (after 1.1.96)
+* **`opt.apis` whose reading throws** (an accessor or a `Proxy` which throws) throws `invalid opt.apis: must be a readable value` at construction, the same as for a key inside a route. A value which can be read but is not an array still means no additional route.
+* **`opt.corsOrigins` whose content can not be read** throws `invalid opt.corsOrigins: must be a readable array` at construction. The text of your own error is not included.
+
 ### Token returned as an object which can be awaited (after 1.1.95)
 Requires `w-serv-webdata ^1.1.109`.
 

@@ -1,5 +1,6 @@
 import assert from 'assert'
 import fs from 'fs'
+import { inspect } from 'util'
 import WServHapiServer from '../src/WServHapiServer.mjs'
 import { useTempFolder, removeTempFolder } from './tools/api-setup.mjs'
 import wPorts from './tools/ports.mjs'
@@ -280,6 +281,25 @@ describe('api-exposure', function() {
             for (let [i, [v, n]] of cases.entries()) {
                 let { err, residue } = await throwOf(`cors-item-${i}`, { corsOrigins: v })
                 assert.strict.deepEqual([i, err && err.message, residue], [i, `invalid opt.corsOrigins[${n}]: must be a string`, false])
+            }
+        })
+
+        //規格: 「陣列之內容讀取即拋錯者拋出'invalid opt.corsOrigins: must be a readable array'」, 不含使用端之原文
+        it('陣列之元素或長度讀取即拋錯時建構即以固定訊息同步拋錯, 不含使用端之原文且無殘留', async function() {
+            let thrower = () => {
+                throw new Error('secret-element')
+            }
+            let last = ['http://a.example']
+            Object.defineProperty(last, 1, { enumerable: true, get: thrower })
+            let cases = [
+                Object.defineProperty([], 0, { enumerable: true, get: thrower }),
+                last,
+                new Proxy(['http://a.example'], { get: (o, k) => (k === 'length' ? thrower() : Reflect.get(o, k)) }),
+            ]
+            for (let [i, v] of cases.entries()) {
+                let { err, residue } = await throwOf(`cors-unreadable-${i}`, { corsOrigins: v })
+                assert.strict.deepEqual([i, err && err.message, residue], [i, 'invalid opt.corsOrigins: must be a readable array', false])
+                assert.strict.equal(inspect(err, { depth: 8, showHidden: true }).includes('secret-element'), false)
             }
         })
 

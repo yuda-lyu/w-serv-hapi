@@ -302,7 +302,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入允許跨域呼叫之網域陣列，給予['<em>']代表允許外部任意網域跨域('</em>'須單獨出現)。給予單一字串時視為只含該網域之陣列；給予false或<a href="%E5%90%AB%E5%8F%AA%E6%9C%89%E7%A9%BA%E5%AD%97%E4%B8%B2%E8%80%85"></a>代表停用跨域：不回應CORS標頭，瀏覽器無法跨來源讀取回應(伺服器端之存取控制仍由verifyConn決定)；陣列中之空字串會被忽略。未給(undefined或null)時取預設；給予其他值時建構即同步拋錯('invalid opt.corsOrigins: must be false, a string or an array')，不會退回預設；陣列含非字串之元素(含空位)者拋錯並指出第幾項('invalid opt.corsOrigins[<i>]: must be a string')；'*'與其他網域並存者由hapi於建構時同步拋錯。允許跨域時，回應以Access-Control-Expose-Headers曝露Return-Type、Return-Msg、Return-Retryable、Content-Disposition四個標頭，使前端(browser)與API不同源時download仍可讀取成敗與檔名，預設['http://localhost']</p></td>
+            <td class="description last"><p>輸入允許跨域呼叫之網域陣列，給予['<em>']代表允許外部任意網域跨域('</em>'須單獨出現)。給予單一字串時視為只含該網域之陣列；給予false或<a href="%E5%90%AB%E5%8F%AA%E6%9C%89%E7%A9%BA%E5%AD%97%E4%B8%B2%E8%80%85"></a>代表停用跨域：不回應CORS標頭，瀏覽器無法跨來源讀取回應(伺服器端之存取控制仍由verifyConn決定)；陣列中之空字串會被忽略。未給(undefined或null)時取預設；給予其他值時建構即同步拋錯('invalid opt.corsOrigins: must be false, a string or an array')，不會退回預設；陣列含非字串之元素(含空位)者拋錯並指出第幾項('invalid opt.corsOrigins[<i>]: must be a string')；陣列之內容讀取即拋錯者拋出'invalid opt.corsOrigins: must be a readable array'；'*'與其他網域並存者由hapi於建構時同步拋錯。允許跨域時，回應以Access-Control-Expose-Headers曝露Return-Type、Return-Msg、Return-Retryable、Content-Disposition四個標頭，使前端(browser)與API不同源時download仍可讀取成敗與檔名，預設['http://localhost']</p></td>
         </tr>
 
     
@@ -422,7 +422,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入額外之Hapi路由設定陣列，由w-serv-gate檢查並註冊，各條為{ method, path, gate, handler, options }。gate為必填：'public'代表本套件不驗證，處理函數自行驗證者亦寫此值(意為「本套件不驗證」而非「不需驗證」)，其本體由hapi先讀取，上限為該路由之options.payload.maxBytes(未設者為hapi之預設1MB)；'login'代表須先通過opt.verifyConn(apiType為'apis'；未給verifyConn者放行)，不通過者於讀取本體之前即回覆401。缺gate、gate為其他值，或用到不可用之設定(例如options為函數、config、options.ext.onPreAuth、options.cors.origin，全集見w-serv-gate之README〈路由之宣告〉)時建構即同步拋錯且不留資源，訊息之defs[<i>]即opt.apis[<i>]並指名方法與路徑，沒有寫或寫錯gate者一次列出全部，其餘錯誤(含陣列有空位)只列第一條；路由定義(含options)於建構時取副本，其後改動不影響：一般物件與陣列逐層取副本，至多6層(路由物件為第1層)，更深者與非一般物件(類別實例、Date、Map等)沿用原物件，於ready完成前勿改動；讀取即拋錯者拋出'invalid opt.apis: must be a readable value'；訊息所提之opt.can與opt.allowedOrigins本套件不提供：gate只有上述兩種，跨域一律用opt.corsOrigins。路徑不得與本套件之通訊路由(以<code>/${apiName}/</code>開頭之main、ulctr、slc、dwgfn、dwgf、dw)衝突，衝突或hapi不接受之設定於啟動時才拒絕：伺服器不啟動，ready以該錯誤reject並發出error事件。失敗回覆為固定之JSON本文{ err, code }，不含例外文字：驗證不通過401、Host標頭重複或不符403、Cookie或本體格式不合400、不收之Content-Type 415、本體超限413、本體未於時限內收完408、處理函數拋錯或回傳Error、undefined者500；處理函數拋出4xx之Boom者維持其狀態碼，5xx之Boom除503外一律為500；屬伺服器端之問題(5xx、verifyConn拋錯或逾時)另發一則error事件。要自訂錯誤本文或狀態碼(含501、502、504)者，於處理函數內以h.response(…).code(n)回覆，原樣送出而不發事件。以串流收本體者(options.payload.output為'stream')，請求須帶content-length且本體不得壓縮，否則回覆411、415；options.payload.parse為false者不檢查壓縮，本體原樣交給處理函數；不支援h.abandon與h.close，請改用h.response(&lt;串流&gt;)。使用端以server.ext掛之onPreResponse對上述失敗回覆：ready之後才註冊者不被呼叫；建構後立即註冊者看到Boom，改寫為一般回應時以改寫者為準，而該次沒有error事件。使用端經getServer自行加掛之路由不經上述檢查與驗證，其行為同hapi。給了而非陣列者取預設，opt.debug為true時提示，預設[]</p></td>
+            <td class="description last"><p>輸入額外之Hapi路由設定陣列，由w-serv-gate檢查並註冊，各條為{ method, path, gate, handler, options }。gate為必填：'public'代表本套件不驗證，處理函數自行驗證者亦寫此值(意為「本套件不驗證」而非「不需驗證」)，其本體由hapi先讀取，上限為該路由之options.payload.maxBytes(未設者為hapi之預設1MB)；'login'代表須先通過opt.verifyConn(apiType為'apis'；未給verifyConn者放行)，不通過者於讀取本體之前即回覆401。缺gate、gate為其他值，或用到不可用之設定(例如options為函數、config、options.ext.onPreAuth、options.cors.origin，全集見w-serv-gate之README〈路由之宣告〉)時建構即同步拋錯且不留資源，訊息之defs[<i>]即opt.apis[<i>]並指名方法與路徑，沒有寫或寫錯gate者一次列出全部，其餘錯誤(含陣列有空位)只列第一條；路由定義(含options)於建構時取副本，其後改動不影響：一般物件與陣列逐層取副本，至多6層(路由物件為第1層)，更深者與非一般物件(類別實例、Date、Map等)沿用原物件，於ready完成前勿改動；讀取即拋錯者(opt.apis本身或其內之鍵)拋出'invalid opt.apis: must be a readable value'；訊息所提之opt.can與opt.allowedOrigins本套件不提供：gate只有上述兩種，跨域一律用opt.corsOrigins。路徑不得與本套件之通訊路由(以<code>/${apiName}/</code>開頭之main、ulctr、slc、dwgfn、dwgf、dw)衝突，衝突或hapi不接受之設定於啟動時才拒絕：伺服器不啟動，ready以該錯誤reject並發出error事件。失敗回覆為固定之JSON本文{ err, code }，不含例外文字：驗證不通過401、Host標頭重複或不符403、Cookie或本體格式不合400、不收之Content-Type 415、本體超限413、本體未於時限內收完408、處理函數拋錯或回傳Error、undefined者500；處理函數拋出4xx之Boom者維持其狀態碼，5xx之Boom除503外一律為500；屬伺服器端之問題(5xx、verifyConn拋錯或逾時)另發一則error事件。要自訂錯誤本文或狀態碼(含501、502、504)者，於處理函數內以h.response(…).code(n)回覆，原樣送出而不發事件。以串流收本體者(options.payload.output為'stream')，請求須帶content-length且本體不得壓縮，否則回覆411、415；options.payload.parse為false者不檢查壓縮，本體原樣交給處理函數；不支援h.abandon與h.close，請改用h.response(&lt;串流&gt;)。使用端以server.ext掛之onPreResponse對上述失敗回覆：ready之後才註冊者不被呼叫；建構後立即註冊者看到Boom，改寫為一般回應時以改寫者為準，而該次沒有error事件。使用端經getServer自行加掛之路由不經上述檢查與驗證，其行為同hapi。給了而非陣列者取預設，opt.debug為true時提示，預設[]</p></td>
         </tr>
 
     
@@ -1542,7 +1542,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入是否提示給錯之選項，須恰為true才生效。為true時，port、apis、checkTimeoutMs、useShowLog、genTag、onTrace、logDetail、funLog給了而型別不對或讀取拋錯、致取預設者各提示一則(同一鍵每行程只提示一次)，全文如'[w-serv-hapi WServHapiServer] invalid opt.genTag: must be a function, using default the built-in random tag generator'，不含傳入之值；有給有效之opt.funLog時只交給它(全文, { fn, reason, key })，否則以console.warn輸出。並交給w-serv-webdata與w-conver-hapi，由其提示各自讀取之選項。未知之鍵(例如拼錯鍵名)不提示，預設false</p></td>
+            <td class="description last"><p>輸入是否提示給錯之選項，須恰為true才生效。為true時，port、apis、checkTimeoutMs、useShowLog、genTag、onTrace、logDetail、funLog給了而型別不對或讀取拋錯、致取預設者各提示一則(同一鍵每行程只提示一次；apis讀取拋錯者不取預設而拋錯，見opt.apis)，全文如'[w-serv-hapi WServHapiServer] invalid opt.genTag: must be a function, using default the built-in random tag generator'，不含傳入之值；有給有效之opt.funLog時只交給它(全文, { fn, reason, key })，否則以console.warn輸出。並交給w-serv-webdata與w-conver-hapi，由其提示各自讀取之選項。未知之鍵(例如拼錯鍵名)不提示，預設false</p></td>
         </tr>
 
     
@@ -1634,7 +1634,7 @@
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Wed Dec 30 2026 19:38:26 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 31 2026 23:01:08 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

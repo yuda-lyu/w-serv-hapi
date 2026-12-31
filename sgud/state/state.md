@@ -4,15 +4,15 @@
 
 ## 版本與相依
 
-- 套件版本(package.json):1.1.95;本檔所記之程式晚於 1.1.95.發布與升版由使用者或主控處理.
-- 相依:w-conver-hapi ^2.1.92、w-serv-gate ^1.0.7、w-serv-webdata ^1.1.109(帶入 w-serv-broadcast 1.1.96)、wsemi ^1.9.132;devDependencies:w-orm-lowdb ^1.0.120、w-package-tools ^1.1.49.
+- 套件版本(package.json):1.1.96;本檔所記之程式晚於 1.1.96.發布與升版由使用者或主控處理.
+- 相依:w-conver-hapi ^2.1.92、w-serv-gate ^1.0.7、w-serv-webdata ^1.1.109(帶入 w-serv-broadcast 1.1.96)、wsemi ^1.9.133;devDependencies:w-orm-lowdb ^1.0.121、w-package-tools ^1.1.49.
 - dist 由發布流程重建(內嵌下層).
 
 ## 功能現況
 
 | 功能 | 規則 | 測試檔 | 現況 |
 |---|---|---|---|
-| 選項之讀取:每鍵只於建構時讀一次、`opt` 須為一般物件、一般之鍵給錯取預設(`opt.debug` 時提示)、必填與安全相關之鍵給錯即拋 | R1、R5、R9、R17 | api-opt-read、api-options、api-exposure、unit-client-init、api-table-tags | 完成;舊名 `fnTableTags` 已移除 |
+| 選項之讀取:每鍵只於建構時讀一次、`opt` 須為一般物件、一般之鍵給錯取預設(`opt.debug` 時提示)、必填與安全相關之鍵給錯即拋、`apis` 與 `corsOrigins` 內容讀取拋錯者以固定訊息拒絕 | R1、R5、R9、R17 | api-opt-read、api-options、api-exposure、unit-client-init、api-table-tags | 完成;舊名 `fnTableTags` 已移除 |
 | 選項轉交下層(`checkTimeoutMs`、`maxClients`、`maxNodes`、`maxSizeUpload`、`sysFuncsPublic`、`onTrace`、`funLog`、`logDetail`、`debug`;前端 `tokenTimeoutMs`) | R1、R14、R20 | api-opt-forward、api-client-token、api-sys-funcs、api-ontrace、unit-optDoc | 完成;前端 `tokenTimeoutMs` 由本套件讀後交 w-serv-webdata 與 w-conver-hapi,時限範圍見 L17;`onTrace` 只到 w-serv-webdata 與 w-serv-broadcast,不轉交 w-conver-hapi(其前端同名選項之事件不同) |
 | `opt.apis` 之 `gate`(`'public'`、`'login'`)、固定之失敗回覆與 error 事件、有空位者指出第幾項、`directory` 與 `file` 處理函數不論 `useInert` 皆可用 | R17、R18、R22 | api-gate、api-opt-read | 完成;由 w-serv-gate 供給,採外部模式;路由定義之副本至多 6 層 |
 | 靜態路由不提供上傳暫存夾 | R25 | api-static-upload-temp | 完成;判定與 w-conver-hapi R41 相同,由本套件自行實作(下層未匯出) |
@@ -31,9 +31,11 @@
 
 跨套件規格〈服務端之檢測原則〉D1～D6 之現況見 R23.
 
-## 最近一次驗證(2026-12-30,晚於 1.1.95)
+## 最近一次驗證(sh2053,2026-12-31,晚於 1.1.96)
 
-- 相依:w-conver-hapi 2.1.92、w-serv-webdata 1.1.109、w-serv-broadcast 1.1.96、w-serv-gate 1.0.7、wsemi 1.9.132.全套 355 案通過,0 失敗;`getToken` 回傳非 Promise 之可等待物件者,標頭與數據所帶之 token 相同(兩種 `useWaitToken`).
+- 相依:w-conver-hapi 2.1.92、w-serv-webdata 1.1.109、w-serv-broadcast 1.1.96、w-serv-gate 1.0.7、wsemi 1.9.133.全套 357 案通過,0 失敗.
+- 兩端 55 個選項逐一以「讀取即拋錯」建構:結果皆與 JSDoc 相符,錯誤與提示皆不含使用端之原文.
+- 變異檢查見 `sgud/rule/rulebook_mutation.md`;eslint 0;README 格式檢查通過.
 
 ## 前一次驗證(sh1885,2026-12-30)
 

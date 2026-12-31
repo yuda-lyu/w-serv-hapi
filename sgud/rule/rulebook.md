@@ -39,6 +39,11 @@
 
 ## 破壞性變更紀錄
 
+**晚於 1.1.96(選項讀取拋錯;R9、R17)**
+
+- `opt.apis` 本身讀取拋錯者由取 `[]` 改為拋 `invalid opt.apis: must be a readable value`(同其內之鍵);給了而非陣列者不變.
+- `opt.corsOrigins` 之元素或長度讀取拋錯者改以 `invalid opt.corsOrigins: must be a readable array` 拒絕,不含使用端之原文.
+
 **晚於 1.1.95(`getToken` 回傳之 thenable;R12、L18)**
 
 - 依賴:w-serv-webdata `^1.1.109`.

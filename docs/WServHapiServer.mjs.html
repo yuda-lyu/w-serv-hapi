@@ -172,10 +172,10 @@ let genIsInUploadTemp = (pathUploadTemp) => {
  * @class
  * @param {Object} [opt={}] 輸入設定物件，須為一般物件，給了類別實例、陣列、字串、函數等時拋錯('invalid opt: must be a readable object')，各選項只於建構時讀取一次，其後改動opt不影響，預設{}
  * @param {Integer} [opt.port=8080] 輸入Hapi伺服器通訊port，須為1至65535之整數，十進位之數字字串亦可，無效時取預設，opt.debug為true時提示，預設8080
- * @param {Array} [opt.corsOrigins=['http://localhost']] 輸入允許跨域呼叫之網域陣列，給予['*']代表允許外部任意網域跨域('*'須單獨出現)。給予單一字串時視為只含該網域之陣列；給予false或[](含只有空字串者)代表停用跨域：不回應CORS標頭，瀏覽器無法跨來源讀取回應(伺服器端之存取控制仍由verifyConn決定)；陣列中之空字串會被忽略。未給(undefined或null)時取預設；給予其他值時建構即同步拋錯('invalid opt.corsOrigins: must be false, a string or an array')，不會退回預設；陣列含非字串之元素(含空位)者拋錯並指出第幾項('invalid opt.corsOrigins[&lt;i>]: must be a string')；'*'與其他網域並存者由hapi於建構時同步拋錯。允許跨域時，回應以Access-Control-Expose-Headers曝露Return-Type、Return-Msg、Return-Retryable、Content-Disposition四個標頭，使前端(browser)與API不同源時download仍可讀取成敗與檔名，預設['http://localhost']
+ * @param {Array} [opt.corsOrigins=['http://localhost']] 輸入允許跨域呼叫之網域陣列，給予['*']代表允許外部任意網域跨域('*'須單獨出現)。給予單一字串時視為只含該網域之陣列；給予false或[](含只有空字串者)代表停用跨域：不回應CORS標頭，瀏覽器無法跨來源讀取回應(伺服器端之存取控制仍由verifyConn決定)；陣列中之空字串會被忽略。未給(undefined或null)時取預設；給予其他值時建構即同步拋錯('invalid opt.corsOrigins: must be false, a string or an array')，不會退回預設；陣列含非字串之元素(含空位)者拋錯並指出第幾項('invalid opt.corsOrigins[&lt;i>]: must be a string')；陣列之內容讀取即拋錯者拋出'invalid opt.corsOrigins: must be a readable array'；'*'與其他網域並存者由hapi於建構時同步拋錯。允許跨域時，回應以Access-Control-Expose-Headers曝露Return-Type、Return-Msg、Return-Retryable、Content-Disposition四個標頭，使前端(browser)與API不同源時download仍可讀取成敗與檔名，預設['http://localhost']
  * @param {Boolean} [opt.useInert=true] 輸入是否使用@hapi/inert提供pathStaticFiles資料夾下之靜態檔案，靜態檔案不經verifyConn，即對所有連線者公開，惟上傳暫存夾不提供(見opt.pathUploadTemp)。只決定是否提供pathStaticFiles之靜態路由：apis內以directory或file為處理函數之路由不論本值皆可用。使用端已自行載入@hapi/inert者(須於建構後立即為之)不重複載入。未給(undefined或null)時取預設；有給但非布林值(如字串'false'、數值0)時建構即同步拋錯('invalid opt.useInert: must be a boolean')，不會退回提供，預設true
  * @param {String} [opt.pathStaticFiles='dist'] 輸入當useInert=true時指定伺服器資料夾名稱。未給(undefined或null)時取預設；有給但非非空字串時不論useInert皆建構即同步拋錯('invalid opt.pathStaticFiles: must be a non-empty string')，不會改為公開預設資料夾，預設'dist'
- * @param {Array} [opt.apis=[]] 輸入額外之Hapi路由設定陣列，由w-serv-gate檢查並註冊，各條為{ method, path, gate, handler, options }。gate為必填：'public'代表本套件不驗證，處理函數自行驗證者亦寫此值(意為「本套件不驗證」而非「不需驗證」)，其本體由hapi先讀取，上限為該路由之options.payload.maxBytes(未設者為hapi之預設1MB)；'login'代表須先通過opt.verifyConn(apiType為'apis'；未給verifyConn者放行)，不通過者於讀取本體之前即回覆401。缺gate、gate為其他值，或用到不可用之設定(例如options為函數、config、options.ext.onPreAuth、options.cors.origin，全集見w-serv-gate之README〈路由之宣告〉)時建構即同步拋錯且不留資源，訊息之defs[&lt;i>]即opt.apis[&lt;i>]並指名方法與路徑，沒有寫或寫錯gate者一次列出全部，其餘錯誤(含陣列有空位)只列第一條；路由定義(含options)於建構時取副本，其後改動不影響：一般物件與陣列逐層取副本，至多6層(路由物件為第1層)，更深者與非一般物件(類別實例、Date、Map等)沿用原物件，於ready完成前勿改動；讀取即拋錯者拋出'invalid opt.apis: must be a readable value'；訊息所提之opt.can與opt.allowedOrigins本套件不提供：gate只有上述兩種，跨域一律用opt.corsOrigins。路徑不得與本套件之通訊路由(以`/${apiName}/`開頭之main、ulctr、slc、dwgfn、dwgf、dw)衝突，衝突或hapi不接受之設定於啟動時才拒絕：伺服器不啟動，ready以該錯誤reject並發出error事件。失敗回覆為固定之JSON本文{ err, code }，不含例外文字：驗證不通過401、Host標頭重複或不符403、Cookie或本體格式不合400、不收之Content-Type 415、本體超限413、本體未於時限內收完408、處理函數拋錯或回傳Error、undefined者500；處理函數拋出4xx之Boom者維持其狀態碼，5xx之Boom除503外一律為500；屬伺服器端之問題(5xx、verifyConn拋錯或逾時)另發一則error事件。要自訂錯誤本文或狀態碼(含501、502、504)者，於處理函數內以h.response(…).code(n)回覆，原樣送出而不發事件。以串流收本體者(options.payload.output為'stream')，請求須帶content-length且本體不得壓縮，否則回覆411、415；options.payload.parse為false者不檢查壓縮，本體原樣交給處理函數；不支援h.abandon與h.close，請改用h.response(&lt;串流>)。使用端以server.ext掛之onPreResponse對上述失敗回覆：ready之後才註冊者不被呼叫；建構後立即註冊者看到Boom，改寫為一般回應時以改寫者為準，而該次沒有error事件。使用端經getServer自行加掛之路由不經上述檢查與驗證，其行為同hapi。給了而非陣列者取預設，opt.debug為true時提示，預設[]
+ * @param {Array} [opt.apis=[]] 輸入額外之Hapi路由設定陣列，由w-serv-gate檢查並註冊，各條為{ method, path, gate, handler, options }。gate為必填：'public'代表本套件不驗證，處理函數自行驗證者亦寫此值(意為「本套件不驗證」而非「不需驗證」)，其本體由hapi先讀取，上限為該路由之options.payload.maxBytes(未設者為hapi之預設1MB)；'login'代表須先通過opt.verifyConn(apiType為'apis'；未給verifyConn者放行)，不通過者於讀取本體之前即回覆401。缺gate、gate為其他值，或用到不可用之設定(例如options為函數、config、options.ext.onPreAuth、options.cors.origin，全集見w-serv-gate之README〈路由之宣告〉)時建構即同步拋錯且不留資源，訊息之defs[&lt;i>]即opt.apis[&lt;i>]並指名方法與路徑，沒有寫或寫錯gate者一次列出全部，其餘錯誤(含陣列有空位)只列第一條；路由定義(含options)於建構時取副本，其後改動不影響：一般物件與陣列逐層取副本，至多6層(路由物件為第1層)，更深者與非一般物件(類別實例、Date、Map等)沿用原物件，於ready完成前勿改動；讀取即拋錯者(opt.apis本身或其內之鍵)拋出'invalid opt.apis: must be a readable value'；訊息所提之opt.can與opt.allowedOrigins本套件不提供：gate只有上述兩種，跨域一律用opt.corsOrigins。路徑不得與本套件之通訊路由(以`/${apiName}/`開頭之main、ulctr、slc、dwgfn、dwgf、dw)衝突，衝突或hapi不接受之設定於啟動時才拒絕：伺服器不啟動，ready以該錯誤reject並發出error事件。失敗回覆為固定之JSON本文{ err, code }，不含例外文字：驗證不通過401、Host標頭重複或不符403、Cookie或本體格式不合400、不收之Content-Type 415、本體超限413、本體未於時限內收完408、處理函數拋錯或回傳Error、undefined者500；處理函數拋出4xx之Boom者維持其狀態碼，5xx之Boom除503外一律為500；屬伺服器端之問題(5xx、verifyConn拋錯或逾時)另發一則error事件。要自訂錯誤本文或狀態碼(含501、502、504)者，於處理函數內以h.response(…).code(n)回覆，原樣送出而不發事件。以串流收本體者(options.payload.output為'stream')，請求須帶content-length且本體不得壓縮，否則回覆411、415；options.payload.parse為false者不檢查壓縮，本體原樣交給處理函數；不支援h.abandon與h.close，請改用h.response(&lt;串流>)。使用端以server.ext掛之onPreResponse對上述失敗回覆：ready之後才註冊者不被呼叫；建構後立即註冊者看到Boom，改寫為一般回應時以改寫者為準，而該次沒有error事件。使用端經getServer自行加掛之路由不經上述檢查與驗證，其行為同hapi。給了而非陣列者取預設，opt.debug為true時提示，預設[]
  * @param {String} [opt.apiName='api'] 輸入API名稱字串，原樣轉傳w-conver-hapi，預設'api'
  * @param {String} [opt.pathUploadTemp='./uploadTemp'] 輸入暫時存放切片上傳檔案資料夾字串，原樣轉傳w-conver-hapi，由其建立資料夾並以error事件回報失敗，預設'./uploadTemp'。該夾本身與其內之任何項目不經本套件之靜態路由提供(見opt.useInert)，回應與檔案不存在者相同，不論該夾是否在pathStaticFiles之內或經連結到達；其他靜態檔不受影響，惟經連結到達而其實際位置一時讀不到者亦以不存在回應。未給(undefined或null)時取預設；有給但無效(非字串、空字串、只含空白、含NUL字元)時w-conver-hapi不建立資料夾，發一則error事件，切片上傳一律拒絕，其他功能不受影響
  * @param {String} [opt.tokenType='Bearer'] 輸入token類型字串，原樣轉傳w-conver-hapi，預設'Bearer'
@@ -203,7 +203,7 @@ let genIsInUploadTemp = (pathUploadTemp) => {
  * @param {Function} [opt.funLog=null] 輸入診斷輸出函數(label, safe, detail)，作用於本套件自身之診斷輸出，並交給w-serv-webdata與w-conver-hapi。給予時診斷輸出只交給它而不寫console：label為固定標籤，safe為不含資料值之摘要，detail為完整細節(含資料值與錯誤原文，憑證與token已遮罩為'***'；無細節者不傳)，供使用端遮罩或轉送至自己的日誌；其拋錯與回傳promise之reject皆被吞下，不影響本套件流程。給了而非函數者視為未給，取預設，opt.debug為true時提示。涵蓋本套件、w-serv-webdata與w-conver-hapi之診斷輸出，不涵蓋其他下層(w-serv-broadcast、w-sync-webdata)自身之輸出。本套件自身之診斷輸出共三項：①回傳之事件物件無error監聽者時之error事件內容(含下層送來者與使用端函數如getUserIdByToken之拒絕值)——label為固定標籤'[w-serv-hapi] error'，safe為{ from, errType, errCode }(from為固定詞彙之來源別：downstream下層轉送、route為apis之路由屬伺服器端之錯誤、verifyConn為apis之verifyConn拋錯或逾時、clear釋放下游資源失敗、start啟動失敗、stop停止失敗；errType為錯誤類別；errCode為白名單內之系統與Node錯誤代碼，例如EADDRINUSE；皆不含錯誤訊息文字與資料值)，detail為遮罩後之錯誤細節(經wsemi之getDiag，憑證樣式遮罩為'***'；不認識之裸字串密碼與token不在保證內)；未給funLog時預設console.error(label, safe)，opt.logDetail為true時改為console.error(label, detail)；②error監聽器同步拋錯時之通報(由wsemi之evEmit攔截後經getDiag輸出，行程不崩潰)——label為固定標籤'[wsemi w-serv-hapi] listener threw'，safe為{ errType, errCode }(監聽器所拋錯誤之類別與代碼，不含拋出值)，detail為{ event, err }(err為監聽器之拋出值，憑證樣式遮罩為'***')，輸出規則同①：預設console.error(label, safe)，opt.logDetail為true時改為console.error(label, detail)，給予funLog時只交給它；③未給verifyConn時之提示(全文見opt.verifyConn)——safe為{ fn: 'w-serv-hapi', reason: 'noVerifyConn' }，無detail，未給funLog時以console.warn輸出，不受logDetail、debug與useShowLog影響。有error監聽者而其未拋錯時照常派發，不寫console亦不呼叫funLog(交給監聽器之值不經本套件遮罩，apis之錯誤則為w-serv-gate遮罩後之複本)。opt.useShowLog之基本資訊行不屬診斷輸出，不經funLog，預設null
  * @param {Function} [opt.onTrace=null] 輸入觀察回調函數，格式為(e)=>{}，供測試與診斷以事件(而非等待毫秒)同步，轉傳w-serv-webdata，其再原樣轉交所包之w-serv-broadcast伺服端之opt.onTrace。事件種類(alive、prune、emit、deliver、report、stop)與欄位、時機及回調之契約(同步呼叫、e為凍結物件、拋錯與回傳之rejection皆忽略)以w-serv-webdata與w-serv-broadcast之JSDoc為準，本套件不增減事件；w-sync-webdata之onTrace不轉交(同w-serv-webdata)。給了而非函數者視為未給，取預設，opt.debug為true時提示，預設null
  * @param {Boolean} [opt.useShowLog=true] 輸入是否使用console.log顯示基本資訊布林值，給了而非布林值者取預設，opt.debug為true時提示，預設true
- * @param {Boolean} [opt.debug=false] 輸入是否提示給錯之選項，須恰為true才生效。為true時，port、apis、checkTimeoutMs、useShowLog、genTag、onTrace、logDetail、funLog給了而型別不對或讀取拋錯、致取預設者各提示一則(同一鍵每行程只提示一次)，全文如'[w-serv-hapi WServHapiServer] invalid opt.genTag: must be a function, using default the built-in random tag generator'，不含傳入之值；有給有效之opt.funLog時只交給它(全文, { fn, reason, key })，否則以console.warn輸出。並交給w-serv-webdata與w-conver-hapi，由其提示各自讀取之選項。未知之鍵(例如拼錯鍵名)不提示，預設false
+ * @param {Boolean} [opt.debug=false] 輸入是否提示給錯之選項，須恰為true才生效。為true時，port、apis、checkTimeoutMs、useShowLog、genTag、onTrace、logDetail、funLog給了而型別不對或讀取拋錯、致取預設者各提示一則(同一鍵每行程只提示一次；apis讀取拋錯者不取預設而拋錯，見opt.apis)，全文如'[w-serv-hapi WServHapiServer] invalid opt.genTag: must be a function, using default the built-in random tag generator'，不含傳入之值；有給有效之opt.funLog時只交給它(全文, { fn, reason, key })，否則以console.warn輸出。並交給w-serv-webdata與w-conver-hapi，由其提示各自讀取之選項。未知之鍵(例如拼錯鍵名)不提示，預設false
  * @returns {Object} 回傳事件物件，可監聽error事件，涵蓋啟動失敗與執行期錯誤(含w-conver-hapi、w-serv-webdata、w-serv-broadcast、w-sync-webdata經本套件轉送者)，內容依來源層而異(hapi之Error、apis路由之Error〔遮罩後之複本〕、w-conver-hapi與apis之verifyConn之訊息字串、w-serv-webdata與w-serv-broadcast、w-sync-webdata之{msg,err})；建構期間發生者於建構子回傳後才發出，故須於new之後立即監聽；未監聽error時改以console.error輸出(前綴[w-serv-hapi])，預設只輸出固定標籤與錯誤類別、代碼之安全摘要，不含錯誤訊息文字與資料值，細節由opt.logDetail或opt.funLog取得(見opt.funLog)；error監聽器之同步拋錯不會使行程崩潰(改以console.error輸出固定標籤'[wsemi w-serv-hapi] listener threw'與錯誤類別、代碼之安全摘要，不含拋出值；opt.logDetail為true時改輸出遮罩後之細節，給予opt.funLog時只交給它而不寫console，見opt.funLog)，亦不影響ready與stop之結果。設定錯誤(例如useDbOrm=true而未給authorizeExec、useInert有給但非布林值、apis之路由缺gate)於建構時同步拋出(w-serv-webdata之設定錯誤拋出時，pathUploadTemp資料夾可能已由w-conver-hapi建立)。另提供：ready函數，回傳promise，伺服器啟動成功時resolve為hapi伺服器實體，啟動失敗(例如埠被占用、apis路由衝突)時以原錯誤reject；stop函數，回傳promise，等待啟動結束後依序釋放下游於同一事件物件上所建立之資源(w-serv-broadcast之輪詢計時器與在線偵測；資料同步：移除掛於kpOrm之change監聽、取消待推播之時間戳並將尚未落檔者寫入檔案，落檔失敗時發出error事件)再停止伺服器，恆resolve，失敗時發出error事件。停止時不再接受新連線，閒置之連線立即關閉，仍有請求進行中之連線最多等待5秒後中斷；等待中之切片回應(見opt.delayForSlice)立即送出，不再啟動新合併，並等候進行中之合併結束，與連線共用同一5秒之時限，逾時者發出一則error事件即完成，合併不中斷；stop不等也不中止應用端之處理(operOrm、kpFunExt、apis之處理函數等)：連線已中斷者(例如前端已停止而中止其請求)stop即完成，其處理仍續行並照常寫入副作用，Node行程待其完成才結束；前端未中止之請求(例如使用端之$fapi呼叫)於連線被中斷時失敗並依其重試設定重試，故宜先停止前端再停止伺服器。停止為終態：其後ready仍回傳原結果，再呼叫stop回傳同一promise而不再停止，請勿以getServer所得實體重新start(下游已釋放，只剩半個服務)。停止時w-serv-broadcast對已進入之前端補發之clientLeave與clientChange於其後約1ms才送達，可能晚於stop之promise；前端停止而伺服器繼續服務時，w-serv-broadcast約10秒(其在線逾時)後才判定該前端離線並發出clientLeave。同一行程內多個實例須給不同之fpTableTags與pathUploadTemp。本套件不註冊process之unhandledRejection、uncaughtException與uncaughtExceptionMonitor監聽，全域錯誤政策由使用端自行決定；getServer函數，回傳promise，resolve為hapi伺服器實體(不保證已啟動，確認啟動請用ready)，其stop、start請勿自行呼叫(並發時本物件之stop會於hapi停止前即resolve)，停止請一律用本物件之stop；getInstWConverServer函數，回傳promise，resolve為經w-serv-webdata擴充後之通訊實體，可於其上註冊upload監聽以受理切片上傳、註冊download監聽以提供下載，useDbOrm為true時可呼叫其addTables於執行中加入資料表(見README〈Adding tables at run time〉)；其上另有w-conver-hapi所掛之stop，呼叫會直接停止本伺服器而不釋放下游資源，停止請一律用本物件之stop
  * @example
  *
@@ -450,7 +450,12 @@ function WServHapiServer(opt = {}) {
     if (isstr(corsOrigins)) {
         corsOrigins = [corsOrigins]
     }
-    corsOrigins = Array.from(corsOrigins)
+    try {
+        corsOrigins = Array.from(corsOrigins)
+    }
+    catch (err) { //讀取拋錯之元素, 不轉出使用端之原文
+        throw new Error('invalid opt.corsOrigins: must be a readable array')
+    }
     let iBad = corsOrigins.findIndex((v) => {
         return !isstr(v)
     })
@@ -470,7 +475,9 @@ function WServHapiServer(opt = {}) {
     //verifyConn, null代表未給: 照舊全部放行, 於建構完成時提示一則(見下)
     let verifyConn = rd.strict('verifyConn', null, isCallbackFun, 'a function')
 
-    //apis, 給了而非陣列者取[]; 其元素由w-serv-gate檢查(R18), 檢查與註冊皆用建構當下之副本
+    //apis, 讀取拋錯者拒絕(同其內各鍵, 見snapApis), 給了而非陣列者取[]; 其元素由w-serv-gate檢查(R18), 檢查與註冊皆用建構當下之副本
+    //rd.strict只用於判定是否讀得到, 其與rd共用同一次讀取之結果
+    rd.strict('apis', undefined, () => true, 'a readable value')
     let apis = snapApis(rd('apis', [], isarr, 'an array', '[]'))
 
     //checkTimeoutMs, 同一個值交三個下層(w-conver-hapi之verifyConn、w-serv-gate之verify、w-serv-webdata之getUserIdByToken與authorizeExec), 不由各下層自行讀取
@@ -599,7 +606,7 @@ function WServHapiServer(opt = {}) {
     gate.attach(server, { external: true })
 
     //error, 須先於w-serv-webdata之建構掛上; w-serv-webdata、w-serv-broadcast、w-sync-webdata皆於同一事件物件上擴充, 故掛一次即涵蓋各層之error
-    //停止失敗由w-conver-hapi以固定前綴之文字告知, 轉回Error並標來源stop, 使停止失敗之事件不論發生於何層皆為同一形狀(R4); 只限本套件之stop執行期間
+    //停止失敗由w-conver-hapi以固定前綴之文字告知, 轉回Error並標來源stop, 使停止失敗之事件不論發生於何層皆為同一形狀(R4); 自本套件之stop起適用, 其完成後亦同(停止後之同前綴文字只會來自該次停止)
     let stopping = false
     instWConverServer.on('error', (err) => {
         if (stopping &amp;&amp; isstr(err) &amp;&amp; err.startsWith(PRE_STOP_ERROR)) {
@@ -806,7 +813,7 @@ export default WServHapiServer
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Wed Dec 30 2026 19:38:26 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 31 2026 23:01:08 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

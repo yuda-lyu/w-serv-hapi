@@ -84,7 +84,7 @@
 
 ## R9 曝露與存取控制之自用選項有給而無效時建構即同步拋錯,不得退回預設
 
-**規則**:決定「哪些檔案不經授權即公開」(useInert、pathStaticFiles)、「哪些來源可跨來源讀取回應」(corsOrigins)與「誰能使用」(verifyConn)之選項,未給(undefined、null)取預設;有給而無效時於建構時以 `rd.strict` 同步拋 `invalid opt.<名>: must be …`(R2 之通道),不得退回預設.檢核位於 Hapi 與 w-conver-hapi 建構之前(w-conver-hapi 建構時即建立 pathUploadTemp),拋錯時不留任何資源.corsOrigins 之值語意比照 w-conver-hapi(其帳本 R26):`false`、`''`、`[]`、`['']` 代表停用跨域(`routes.cors` 為 false,不回應 CORS 標頭);非空字串 s 視為 `[s]`(`'*'` 即允許全部);陣列之元素須為字串,含其他型別或空位者拋 `invalid opt.corsOrigins[<i>]: must be a string` 並指出第一個不合之項;剔除空字串後交 hapi,hapi 不接受者(`'*'` 與其他網域並存)由其同步拋錯(原訊息).
+**規則**:決定「哪些檔案不經授權即公開」(useInert、pathStaticFiles)、「哪些來源可跨來源讀取回應」(corsOrigins)與「誰能使用」(verifyConn)之選項,未給(undefined、null)取預設;有給而無效時於建構時以 `rd.strict` 同步拋 `invalid opt.<名>: must be …`(R2 之通道),不得退回預設.檢核位於 Hapi 與 w-conver-hapi 建構之前(w-conver-hapi 建構時即建立 pathUploadTemp),拋錯時不留任何資源.corsOrigins 之值語意比照 w-conver-hapi(其帳本 R26):`false`、`''`、`[]`、`['']` 代表停用跨域(`routes.cors` 為 false,不回應 CORS 標頭);非空字串 s 視為 `[s]`(`'*'` 即允許全部);陣列之元素須為字串,含其他型別或空位者拋 `invalid opt.corsOrigins[<i>]: must be a string` 並指出第一個不合之項;內容讀取拋錯者拋 `invalid opt.corsOrigins: must be a readable array`,不含使用端之原文;剔除空字串後交 hapi,hapi 不接受者(`'*'` 與其他網域並存)由其同步拋錯(原訊息).
 
 **why**:原本三者有給而無效即靜默改用預設,而 useInert 與 pathStaticFiles 之預設即公開資料夾——`useInert: 'false'`(環境變數之字串)、`0` 仍公開;`pathStaticFiles: ''`、`123` 即改公開 `dist`;corsOrigins 給 `false`、`[]`、`''`、`'http://a.example'`、`'*'`、`{}` 一律被換成 `['http://localhost']`,`[null]` 因 isearr 單元素陷阱被吞成預設、`[123]` 卻由 hapi 拋錯(同類值分屬兩通道).皆無任何訊號(2026-10-13 修正前實測).對標:expressjs/cors 與 @fastify/cors 之 `origin: false` 為停用、字串為單一來源;serve-static 與 @fastify/static 之 root 無效即設定時拋;hapi 之設定以 Joi 驗證,不合法即拋.
 
@@ -92,15 +92,15 @@
 |---|---|---|---|
 | useInert | true | 布林 | 拋 `invalid opt.useInert: must be a boolean` |
 | pathStaticFiles | `'dist'` | 非空字串 | 拋 `invalid opt.pathStaticFiles: must be a non-empty string`(不論 useInert,同 fpTableTags 之寫法) |
-| corsOrigins | `['http://localhost']` | `false`/`''`/`[]`/`['']` 停用;字串 → `[s]`;陣列剔除 `''` 後交 hapi | 其他型別(true、數值、物件、函數)拋 `invalid opt.corsOrigins: must be false, a string or an array`;元素不是字串(含空位)者拋 `invalid opt.corsOrigins[<i>]: must be a string`;`'*'` 與其他網域並存者由 hapi 拋 |
+| corsOrigins | `['http://localhost']` | `false`/`''`/`[]`/`['']` 停用;字串 → `[s]`;陣列剔除 `''` 後交 hapi | 其他型別(true、數值、物件、函數)拋 `invalid opt.corsOrigins: must be false, a string or an array`;元素不是字串(含空位)者拋 `invalid opt.corsOrigins[<i>]: must be a string`;元素或長度讀取拋錯者拋 `invalid opt.corsOrigins: must be a readable array`;`'*'` 與其他網域並存者由 hapi 拋 |
 | verifyConn | 放行,並提示一則(R21) | 函數(`isCallbackFun`,不含 `async function*`) | 拋 `invalid opt.verifyConn: must be a function` |
 
-**盤點**:`rg -n "rd\.strict\('" src/WServHapiServer.mjs`(恰 4 處:corsOrigins、useInert、pathStaticFiles、verifyConn);其行號須小於 `rg -n "new Hapi\.Server|new WConverhpServer" src/WServHapiServer.mjs` 之程式碼列.
+**盤點**:`rg -n "rd\.strict\('" src/WServHapiServer.mjs`(恰 5 處:corsOrigins、useInert、pathStaticFiles、verifyConn,及只判定讀不讀得到之 apis〔R17 第 7 點〕);其行號須小於 `rg -n "new Hapi\.Server|new WConverhpServer" src/WServHapiServer.mjs` 之程式碼列.
 
 | 刻意不套 | 理由(可挑戰) |
 |---|---|
 | port | R5:無效取 8080(比照 w-conver-hapi) |
-| apis、useShowLog | 給了而型別不對者所取之預設即安全側(不加路由／印 log),`opt.debug` 時提示(R17).apis 之元素則一律由 w-serv-gate 檢查而同步拋錯(R18) |
+| apis、useShowLog | 給了而型別不對者所取之預設即安全側(不加路由／印 log),`opt.debug` 時提示(R17);`apis` 讀取拋錯者則拒絕(R17 第 7 點).apis 之元素則一律由 w-serv-gate 檢查而同步拋錯(R18) |
 | 包裝物件(`new Boolean(false)`、`new String('')`) | 家族共用之判定式(wsemi isbol 即 lodash isBoolean、isestr)接受之:前者為真值而仍公開,後者使資料夾成為 `'/'`.由程式碼推得,未實測;非實際用法,w-conver-hapi 同判定式,不另訂 |
 | corsOrigins 剔除空字串 | 變異驗證之等價變異:hapi 對 `['']` 本即無人相符,規格上觀察不到差別(只差預檢狀態碼 404 與 200,規格未定);保留以與 w-conver-hapi 之實作與內部狀態一致 |
 
@@ -139,9 +139,9 @@
 2. `opt` 給了而不是一般物件(類別實例、陣列、字串、函數等)者拋 `invalid opt: must be a readable object`;`undefined`、`null` 視為未給.
 3. `rd.rest(…)` 之結果**不可展開**:讀取拋錯之鍵在其上為會拋錯之存取器,展開即於本套件拋出,與下層讀到時才拒絕之通道不同.一律 `Object.assign(rd.rest(…), {…})`.
 4. 轉交 w-conver-hapi 之鍵(`KEYS_CONVER`)用 `rd.strict(k, undefined, () => true, 'a readable value')`,不用 `rd.read`:後者把讀取拋錯者當成未給,`maxSizeUpload` 會因此變成不限.
-5. 必填與安全相關之鍵給錯即以固定訊息拋錯(不含傳入之值);其餘之鍵給了而型別不對或讀取拋錯者取預設,`opt.debug` 恰為 `true` 時由讀取器提示,同一標籤之同一鍵每行程一次.
+5. 必填與安全相關之鍵給錯即以固定訊息拋錯(不含傳入之值);其餘之鍵給了而型別不對或讀取拋錯者取預設(例外:`apis` 讀取拋錯者拋錯,見第 7 點),`opt.debug` 恰為 `true` 時由讀取器提示,同一標籤之同一鍵每行程一次.
 6. 交給下層者為已定之值,同一個無效選項只有本套件這一則提示;轉交而未檢查之鍵由讀該鍵之下層提示(`debug` 一併交下).
-7. `apis` 之元素亦屬「只讀一次」:建構時以 `snapApis` 取一般物件與陣列之副本(函數、類別實例、`options.bind` 保留原參照),檢查與註冊皆用此副本;其後增減元素、改寫 `gate`、`handler`、`options` 不影響.副本至多 6 層(路由物件為第 1 層,`options.payload.maxBytes` 所在為第 3 層),更深者與非一般物件沿用原物件,使用端於 `ready` 完成前勿改動(JSDoc、README 已載).走訪陣列用 `Array.from`:空位成為 `undefined` 而由 w-serv-gate 指出第幾項,`map`、`some` 等會略過空位.讀取拋錯者拋 `invalid opt.apis: must be a readable value`.守門:`test/api-opt-read.test.mjs` 之 `opt.apis` 兩案.
+7. `apis` 之元素亦屬「只讀一次」:建構時以 `snapApis` 取一般物件與陣列之副本(函數、類別實例、`options.bind` 保留原參照),檢查與註冊皆用此副本;其後增減元素、改寫 `gate`、`handler`、`options` 不影響.副本至多 6 層(路由物件為第 1 層,`options.payload.maxBytes` 所在為第 3 層),更深者與非一般物件沿用原物件,使用端於 `ready` 完成前勿改動(JSDoc、README 已載).走訪陣列用 `Array.from`:空位成為 `undefined` 而由 w-serv-gate 指出第幾項,`map`、`some` 等會略過空位.讀取拋錯者,不論為 `opt.apis` 本身(以 `rd.strict('apis', undefined, () => true, 'a readable value')` 判定,與其後之 `rd` 共用同一次讀取)或其內任一鍵,皆拋 `invalid opt.apis: must be a readable value` 而不提示;給了而非陣列者仍取 `[]`.守門:`test/api-opt-read.test.mjs` 之 `opt.apis` 三案.
 
 | 端 | 給了而無效即拋錯(`rd.strict`) | 給了而無效取預設並於 `debug` 時提示(`rd`、`rd.int`) |
 |---|---|---|

@@ -16,7 +16,7 @@ let { portOf } = wPorts
  * 規格來源: WServHapiServer之JSDoc與規則帳本R4、R12
  * - @returns「stop函數…等待中之切片回應(見opt.delayForSlice)立即送出…等候進行中之合併結束，與連線共用同一5秒之時限，逾時者發出一則error事件即完成，合併不中斷」
  * - @returns「恆resolve，失敗時發出error事件…再呼叫stop回傳同一promise」
- * - R4「於自己之停止期間轉回Error並以來源別stop發出一則」
+ * - R4「自本套件之stop起轉回Error並以來源別stop發出一則」
  *
  * 合併之時程以置換fs.lstatSync控制: 合併於改名與刪除.merging之前取其狀態, 得EBUSY者等待後重試
  */

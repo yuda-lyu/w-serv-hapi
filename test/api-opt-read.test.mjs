@@ -318,8 +318,8 @@ describe('api-opt-read', function() {
             }
         })
 
-        it('存取器拋錯: 各鍵恰提示一則而reason為unreadable, 不含使用端之原文', async function() {
-            for (let [side, key] of cases) {
+        it('存取器拋錯: 取預設之各鍵恰提示一則而reason為unreadable, 不含使用端之原文', async function() {
+            for (let [side, key] of cases.filter((v) => v[1] !== 'apis')) { //apis讀取拋錯者拒絕, 見下方opt.apis之案
                 let [msg, info] = noticeOf(side === 'C' ? C : S, key, 'unreadable')
                 assert.deepEqual([side, key, await notices(side, (o) => withGetter(Object.assign(o, { debug: true }), key, thrower))], [side, key, [[['warn', msg]], []]])
                 if (key !== 'funLog') {
@@ -573,6 +573,23 @@ describe('api-opt-read', function() {
             ]) {
                 let t = await runServ('opt-apis-throw', port, { apis: [make()] })
                 assert.deepEqual([t.err && t.err.message, t.files, t.lines], ['invalid opt.apis: must be a readable value', [], []])
+            }
+        })
+
+        //規格: opt.apis「讀取即拋錯者拋出'invalid opt.apis: must be a readable value'」, 「給了而非陣列者取預設，opt.debug為true時提示」
+        it('opt.apis本身或其元素讀取拋錯者拒絕而不含使用端之原文, 不提示且不留資源; 給了而非陣列者照舊取[]', async function() {
+            for (let make of [
+                (base) => withGetter({ ...base }, 'apis', thrower),
+                (base) => withGetter({ ...base, debug: true }, 'apis', thrower),
+                (base) => ({ ...base, apis: withGetter([], 0, thrower) }),
+            ]) {
+                let t = await runServ('opt-apis-unreadable', port, make)
+                assert.deepEqual([t.err && t.err.message, t.files, t.lines], ['invalid opt.apis: must be a readable value', [], []])
+                assert.equal(inspect(t.err, { depth: 8, showHidden: true }).includes(SECRET), false)
+            }
+            for (let v of ['x', {}, 0, false, null]) {
+                let t = await runServ('opt-apis-default', port, { apis: v }, () => 'ready')
+                assert.deepEqual([v, t.err, t.out, t.events, t.lines], [v, null, 'ready', [], []])
             }
         })
 

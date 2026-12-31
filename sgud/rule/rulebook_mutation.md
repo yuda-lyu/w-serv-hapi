@@ -227,3 +227,10 @@ wsemi 1.9.36、w-serv-webdata 1.1.21、w-conver-hapi 2.1.13.變異在複本(`tmp
 - 不呼叫 `stopConver()` 者由 `api-serv-stop` 抓到.此變異使服務留著而占住埠,同組之他檔會先以埠占用轉紅,判讀時須單獨跑該檔,且單案時限須短於 50 秒.
 - 等價 2 項為 `register` 之 `once`:`@hapi/inert` 之外掛定義自帶該設定.
 - 等價 2 項為 `chkPath` 之名稱引數(只用於訊息,本處只比對空字串)與根網址之 `file` 預設值(hapi 恆給空字串).
+
+### 2026-12-31(R9、R17;`apis` 與 `corsOrigins` 內容讀取拋錯;sh2053)
+
+相依:w-conver-hapi 2.1.92、w-serv-webdata 1.1.109、w-serv-gate 1.0.7、wsemi 1.9.133.
+
+- 新測試對改前之 `src`:`api-opt-read` 1 案、`api-exposure` 1 案轉紅(前者得 `null`,後者得使用端之原文).
+- 改動之行由工具逐項套用(只跑上列兩檔):9 項全數被抓到,逾時 0.另以自訂變異改回舊寫法 2 項(不判定 `apis` 讀不讀得到、原錯誤直接拋出),皆轉紅.
