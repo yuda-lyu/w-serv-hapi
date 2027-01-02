@@ -13,7 +13,7 @@ let { portOf } = wPorts
  *
  * 規格來源: WServHapiServer之JSDoc與規則帳本R9
  * - opt.useInert「靜態檔案不經verifyConn，即對所有連線者公開…未給(undefined或null)時取預設；有給但非布林值(如字串'false'、數值0)時建構即同步拋錯('invalid opt.useInert: must be a boolean')，不會退回提供，預設true」
- * - opt.pathStaticFiles「未給(undefined或null)時取預設；有給但非非空字串時不論useInert皆建構即同步拋錯('invalid opt.pathStaticFiles: must be a non-empty string')，不會改為公開預設資料夾，預設'dist'」
+ * - opt.pathStaticFiles「未給(undefined或null)時取預設；有給但無效時不論useInert皆建構即同步拋錯，不會改為公開預設資料夾：非字串與空字串為'invalid opt.pathStaticFiles: must be a non-empty string'，整串或其中一段只含空白、含NUL字元者之訊息亦以'invalid opt.pathStaticFiles: '起首，預設'dist'」
  * - opt.corsOrigins「給予['*']代表允許外部任意網域跨域('*'須單獨出現)。給予單一字串時視為只含該網域之陣列；給予false或[](含只有空字串者)代表停用跨域：不回應CORS標頭…陣列中之空字串會被忽略。未給(undefined或null)時取預設；給予其他值時建構即同步拋錯('invalid opt.corsOrigins: must be false, a string or an array')，不會退回預設；陣列含非字串之元素(含空位)者拋錯並指出第幾項('invalid opt.corsOrigins[<i>]: must be a string')；'*'與其他網域並存者由hapi於建構時同步拋錯…預設['http://localhost']」
  * - R9「檢核早於Hapi與w-conver-hapi之建構, 拋錯時不留任何資源」: 以w-conver-hapi建構時即建立之pathUploadTemp是否存在斷言
  *
@@ -216,11 +216,15 @@ describe('api-exposure', function() {
                 [true, {}],
                 [false, ''],
                 [false, 123],
+                [true, ' ', 'must be a non-blank string'],
+                [false, '\u3000', 'must be a non-blank string'],
+                [true, 'web/ /a', 'must not contain a blank path segment'],
+                [true, 'web\0', 'must not contain a NUL character'],
             ]
             for (let i = 0; i < cases.length; i++) {
-                let [useInert, pathStaticFiles] = cases[i]
+                let [useInert, pathStaticFiles, msg = 'must be a non-empty string'] = cases[i]
                 let { err, residue } = await throwOf(`pathStaticFiles-invalid-${i}`, { useInert, pathStaticFiles })
-                assert.strict.deepEqual([err && err.message, residue], ['invalid opt.pathStaticFiles: must be a non-empty string', false], `useInert[${useInert}] pathStaticFiles[${JSON.stringify(pathStaticFiles)}]`)
+                assert.strict.deepEqual([err && err.message, residue], [`invalid opt.pathStaticFiles: ${msg}`, false], `useInert[${useInert}] pathStaticFiles[${JSON.stringify(pathStaticFiles)}]`)
             }
         })
 

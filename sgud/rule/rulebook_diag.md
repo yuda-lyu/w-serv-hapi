@@ -100,6 +100,7 @@
 | `WServHapiServer.mjs:377` | `evEmit(ev, 'error', [err], optEmit)` 交監聽器 | 同上;監聽器同步拋錯時之通報(wsemi 輸出) | 交監聽器之值不改(轉送端不改下游之值;有監聽者不經 diag);**通報改**(2026-11-01,規則 5):帶 `optEmit`〔`tag`、`logDetail`、`funLog`〕 | api-diaglog-console:有監聽者案;api-diaglog-mask:交給監聽器之值;api-error-listener:伺服端 6 案(建構期、啟動失敗 × 預設／logDetail／funLog) |
 | `WServHapiServer.mjs:457-459` | 轉送監聽 `instWConverServer.on('error', …emitError(err, 'downstream'))` | w-conver-hapi、w-serv-webdata、w-serv-broadcast、w-sync-webdata 之 error | **改**:帶來源別 `downstream` | api-diaglog-console(from 斷言) |
 | `WServHapiServer.mjs:431`、`:434` | `onGateLog` → `emitError(…, 'verifyConn')`、`emitError(…, 'route')` | w-serv-gate 之紀錄出口(`detail` 為其遮罩後之複本) | 帶來源別(R18) | api-gate |
+| 轉送監聽內 `emitError(errStop, 'stop')` | w-conver-hapi 停止失敗之原錯誤(已遮罩) | 帶來源別(R4) | api-serv-stop;api-diaglog-console:clear 與 stop 案 |
 | `WServHapiServer.mjs:479` | clearDownstream 之 catch → `emitError(err, 'clear')` | 下游清理之拋錯 | 改(來源別) | api-diaglog-console:clear 與 stop 案 |
 | `WServHapiServer.mjs:493` | `diag(…, undefined, 'warn')` 未給 verifyConn 之提示 | 固定文字 | R21 | api-opt-read、api-gate |
 | `WServHapiServer.mjs:509` | 建構期暫存之轉出 `emitError(v.err, v.from)` | 建構期下層 error | 改(保留來源別) | api-diaglog-console:建構期暫存案;api-error-listener(R3) |

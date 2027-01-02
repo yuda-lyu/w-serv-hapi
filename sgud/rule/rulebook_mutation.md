@@ -228,9 +228,18 @@ wsemi 1.9.36、w-serv-webdata 1.1.21、w-conver-hapi 2.1.13.變異在複本(`tmp
 - 等價 2 項為 `register` 之 `once`:`@hapi/inert` 之外掛定義自帶該設定.
 - 等價 2 項為 `chkPath` 之名稱引數(只用於訊息,本處只比對空字串)與根網址之 `file` 預設值(hapi 恆給空字串).
 
-### 2026-12-31(R9、R17;`apis` 與 `corsOrigins` 內容讀取拋錯;sh2053)
+### 2026-12-31(R9、R17;`apis` 與 `corsOrigins` 內容讀取拋錯)
 
 相依:w-conver-hapi 2.1.92、w-serv-webdata 1.1.109、w-serv-gate 1.0.7、wsemi 1.9.133.
 
 - 新測試對改前之 `src`:`api-opt-read` 1 案、`api-exposure` 1 案轉紅(前者得 `null`,後者得使用端之原文).
 - 改動之行由工具逐項套用(只跑上列兩檔):9 項全數被抓到,逾時 0.另以自訂變異改回舊寫法 2 項(不判定 `apis` 讀不讀得到、原錯誤直接拋出),皆轉紅.
+
+### 2027-01-02(R9、R17、R25、R26;綁定位址、相對路徑定案、未命中者之處置與 `{ check }`)
+
+相依:w-conver-hapi(晚於 2.1.93)與 w-serv-gate(晚於 1.0.8)以解析掛鉤指到其原始碼,w-serv-webdata 1.1.110、wsemi 1.9.138.
+
+- 新測試對改前之 `src` 轉紅 12 案:`api-path-fixed` 4、`api-listen-addr` 3、`api-serv-stop` 2、`api-gate`、`api-exposure`、`api-opt-read` 各 1.改用上游函數而行為不變者(`genExtMiss`、`genIsInUploadTemp`)由既有案改前改後皆綠為證.
+- 改動之行由工具逐項套用(8 個測試檔,未抽樣):76 項中首輪抓到 69,逾時 0.
+- 其餘 7 項:①`pathStaticFiles` 之 `abs: true` 為漏測,已補案(`api-path-fixed`〈pathUploadTemp為pathStaticFiles之下層而兩者皆為相對路徑…〉)②交給 w-conver-hapi 之 `serverHapi`(2 項)、`logDetail`、`funLog`、`debug` 由 `api-opt-forward` 守住,首輪未列入該檔,加入後 5 項皆被抓到 ③`host` 之預設由 `null` 改為 `undefined` 為等價(hapi 對兩者之處置相同).
+- 不交 `serverHapi` 之變異使服務留著而占住埠,同組之他檔會先以埠占用轉紅且不可重現,工具改記存活;此類項目單獨跑 `api-opt-forward` 判讀.

@@ -4,13 +4,13 @@
 
 ## R4 失敗與停止時釋放本套件所建立之資源
 
-**規則**(停止之完整語意與順序見 R12):非同步啟動失敗時、`stop()` 時,皆以 `clearDownstream()` 釋放下游於同一事件物件上所建立之資源:`clearBroadcast`(w-serv-broadcast 之輪詢計時器)、`clearSync`(w-serv-webdata 1.1.10 起之同名包裝:先移除其掛於 kpOrm 之 change 監聽,再呼叫 w-sync-webdata 之 clearSync 取消待推播並將未落檔之時間戳寫入);兩者以 isfun 防護、可重複呼叫,清理失敗以 error 事件轉出且不中斷其餘清理.`stop()` 先等啟動結束(成功或失敗),再 `clearDownstream()`、已啟動者呼叫 w-conver-hapi 之 `stop`(`stopConver`),恆 resolve.停止 hapi 伺服器一律經該 `stop`,不直接呼叫 `server.stop()`:切片回應之等待與合併為連線以外之背景工作,由該 `stop` 收尾(R12 規則 3).其失敗以固定前綴 `stop server error: ` 之文字經 error 事件告知,自本套件之 `stop` 起轉回 `Error` 並以來源別 `stop` 發出一則(其完成後亦同:停止後之同前綴文字只會來自該次停止),事件之形狀不因失敗發生於哪一層而異;原錯誤之類別與自訂屬性不保留(下層只給文字).w-serv-webdata 建構拋錯時之清理由其自行負責,本套件不重複處理.此規則即 w-serv-webdata 1.1.10 檔頭規則 9「停止服務時呼叫clearBroadcast與clearSync」.
+**規則**(停止之完整語意與順序見 R12):非同步啟動失敗時、`stop()` 時,皆以 `clearDownstream()` 釋放下游於同一事件物件上所建立之資源:`clearBroadcast`(w-serv-broadcast 之輪詢計時器)、`clearSync`(w-serv-webdata 1.1.10 起之同名包裝:先移除其掛於 kpOrm 之 change 監聽,再呼叫 w-sync-webdata 之 clearSync 取消待推播並將未落檔之時間戳寫入);兩者以 isfun 防護、可重複呼叫,清理失敗以 error 事件轉出且不中斷其餘清理.`stop()` 先等啟動結束(成功或失敗),再 `clearDownstream()`、已啟動者呼叫 w-conver-hapi 之 `stop`(`stopConver`),恆 resolve.停止 hapi 伺服器一律經該 `stop`,不直接呼叫 `server.stop()`:切片回應之等待與合併為連線以外之背景工作,由該 `stop` 收尾(R12 規則 3).其失敗之 error 事件於第 2 引數附遮罩後之原錯誤,下層之其他 error 事件沒有第 2 引數;自本套件之 `stop` 起(其完成後亦同)改發該錯誤並標來源別 `stop`,恰一則,事件之形狀不因失敗發生於哪一層而異,原錯誤之 `code` 與自訂屬性保留.以有無第 2 引數判定,不比對訊息之文字.w-serv-webdata 建構拋錯時之清理由其自行負責,本套件不重複處理.此規則即 w-serv-webdata 1.1.10 檔頭規則 9「停止服務時呼叫clearBroadcast與clearSync」.
 
 **命名與呼叫路徑**:`clearSync` 一律經 w-serv-webdata 所建構之同一事件物件呼叫(2026-10-13 與 w-sync-webdata 主責 agent 確認).下游之釋放函數不可命名為 `stop`——w-conver-hapi 已在同一物件上掛 `stop`,各層皆擴充同一物件,同名即互相覆蓋.本套件於建構 w-conver-hapi 後立即留下其 `stop`(`let stopConver = instWConverServer.stop`),不於停止時才自物件取.
 
 **盤點**:`rg -n "clearDownstream|clearBroadcast|clearSync|stopConver" src/WServHapiServer.mjs`;`rg -n "server\.stop\(" src`(應為 0).
 
-**測試**:`test/api-options.test.mjs` 之兩個子行程案例(建構拋錯被 catch 後、啟動失敗未呼叫 stop,行程皆須於時限內自行結束)、「stop於啟動完成前呼叫時…」、「埠被占用時…stop仍可收尾」、「stop應釋放資料同步: 移除掛於kpOrm之change監聽, 之後資料表變更不再寫入時間戳檔」、「同步設定錯誤拋錯後不應殘留對kpOrm之change監聽與時間戳檔」、「下游之清理拋錯時stop仍resolve…」(清理之 try/catch)、「stop時尚未落檔之時間戳應寫入檔案…」、「時間戳落檔失敗時stop發出error事件且仍resolve」;`test/api-serv-stop.test.mjs`(停止失敗之事件、停止之前之同前綴文字不轉換).
+**測試**:`test/api-options.test.mjs` 之兩個子行程案例(建構拋錯被 catch 後、啟動失敗未呼叫 stop,行程皆須於時限內自行結束)、「stop於啟動完成前呼叫時…」、「埠被占用時…stop仍可收尾」、「stop應釋放資料同步: 移除掛於kpOrm之change監聽, 之後資料表變更不再寫入時間戳檔」、「同步設定錯誤拋錯後不應殘留對kpOrm之change監聽與時間戳檔」、「下游之清理拋錯時stop仍resolve…」(清理之 try/catch)、「stop時尚未落檔之時間戳應寫入檔案…」、「時間戳落檔失敗時stop發出error事件且仍resolve」;`test/api-serv-stop.test.mjs`(停止失敗之事件與其代碼、停止之前或途中不帶第 2 引數之同前綴文字不轉換).
 
 ## R12 停止之範圍與順序(2026-10-14)
 

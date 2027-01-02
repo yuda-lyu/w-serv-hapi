@@ -16,7 +16,7 @@ let { portOf } = wPorts
  * 規格來源: WServHapiServer之JSDoc與規則帳本R4、R12
  * - @returns「stop函數…等待中之切片回應(見opt.delayForSlice)立即送出…等候進行中之合併結束，與連線共用同一5秒之時限，逾時者發出一則error事件即完成，合併不中斷」
  * - @returns「恆resolve，失敗時發出error事件…再呼叫stop回傳同一promise」
- * - R4「自本套件之stop起轉回Error並以來源別stop發出一則」
+ * - R4「自本套件之stop起, 帶第2引數之error事件即停止失敗, 轉出該引數(遮罩後之原錯誤)並標來源別stop, 恰一則」
  *
  * 合併之時程以置換fs.lstatSync控制: 合併於改名與刪除.merging之前取其狀態, 得EBUSY者等待後重試
  */
@@ -185,17 +185,38 @@ describe('api-serv-stop', function() {
         assert.deepEqual(un.list, [])
     })
 
-    it('停止之前或停止途中由下層送來之其他error照舊原樣轉出, 來源為downstream', async function() {
+    it('停止失敗之Error事件保留原錯誤之代碼; 其中之憑證已遮罩; 沒有監聽者之摘要亦含代碼', async function() {
+        let rs = []
+        for (let listener of [true, false]) {
+            let r = await run(`fail-code-${listener}`, {}, async ({ wsrv, server }) => {
+                let stop = server.stop
+                server.stop = async (...args) => {
+                    await stop.apply(server, args)
+                    throw Object.assign(new Error('stop failed password=abc123'), { code: 'EBUSY' })
+                }
+                return wsrv.stop()
+            }, { listener })
+            rs.push([r.events.map((err) => [err instanceof Error, err.code, err.message]), r.lines.filter((v) => v[0] === 'error')])
+        }
+        assert.deepEqual(rs, [
+            [[[true, 'EBUSY', 'stop failed password=***']], []],
+            [[], [['error', '[w-serv-hapi] error', { from: 'stop', errType: 'Error', errCode: 'EBUSY' }]]],
+        ])
+    })
+
+    it('停止之前或停止途中由下層送來之其他error照舊原樣轉出, 來源為downstream; 是否為停止失敗不看文字', async function() {
         let r1 = await run('other', {}, async ({ wsrv, server, inst }) => {
             inst.emit('error', 'stop server error: x')
+            inst.emit('error', 'stop server error: y', new Error('y'))
             let stop = server.stop
             server.stop = async (...args) => {
                 inst.emit('error', 'other error')
+                inst.emit('error', 'stop server error: z')
                 return stop.apply(server, args)
             }
             await wsrv.stop()
         })
-        assert.deepEqual(r1.events, ['stop server error: x', 'other error'])
+        assert.deepEqual(r1.events, ['stop server error: x', 'stop server error: y', 'other error', 'stop server error: z'])
     })
 
     it('啟動尚未完成即停止: 等啟動結束後停止, port不再有人聽, ready照常得伺服器實體, 0則error事件', async function() {

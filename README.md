@@ -28,7 +28,7 @@ A wrapper hapi for data control and synchronization between nodejs and browser.
 | 名稱 | 參數 | 說明 |
 | --- | --- | --- |
 | WServHapiClient | [opt], [opt.url], [opt.apiName], [opt.useWaitToken], [opt.getToken], [opt.tokenTimeoutMs], [opt.tokenType], [opt.sizeSlice], [opt.timeout], [opt.retryMain], [opt.retryUpload], [opt.retryDownload], [opt.getServerMethods], [opt.recvData], [opt.getRefreshState], [opt.getRefreshTable], [opt.getBeforeUpdateTableTags], [opt.getAfterUpdateTableTags], [opt.logDetail], [opt.funLog], [opt.onTrace], [opt.useShowLog], [opt.debug] | Hapi瀏覽器端之資料控制與同步器 |
-| WServHapiServer | [opt], [opt.port], [opt.corsOrigins], [opt.useInert], [opt.pathStaticFiles], [opt.apis], [opt.apiName], [opt.pathUploadTemp], [opt.tokenType], [opt.sizeSlice], [opt.sizeMsg], [opt.maxNodes], [opt.maxSizeUpload], [opt.delayForSlice], [opt.verifyConn], [opt.checkTimeoutMs], [opt.maxClients], [opt.getUserIdByToken], [opt.sysFuncsPublic], [opt.useDbOrm], [opt.kpOrm], [opt.operOrm], [opt.authorizeExec], [opt.tableNamesExec], [opt.methodsExec], [opt.tableNamesSync], [opt.kpFunExt], [opt.fpTableTags], [opt.genTag], [opt.logDetail], [opt.funLog], [opt.onTrace], [opt.useShowLog], [opt.debug] | Hapi伺服器端之資料控制與同步器 |
+| WServHapiServer | [opt], [opt.port], [opt.host], [opt.corsOrigins], [opt.useInert], [opt.pathStaticFiles], [opt.apis], [opt.apiName], [opt.pathUploadTemp], [opt.tokenType], [opt.sizeSlice], [opt.sizeMsg], [opt.maxNodes], [opt.maxConns], [opt.maxSizeUpload], [opt.delayForSlice], [opt.verifyConn], [opt.checkTimeoutMs], [opt.maxClients], [opt.getUserIdByToken], [opt.sysFuncsPublic], [opt.useDbOrm], [opt.kpOrm], [opt.operOrm], [opt.authorizeExec], [opt.tableNamesExec], [opt.methodsExec], [opt.tableNamesSync], [opt.kpFunExt], [opt.fpTableTags], [opt.genTag], [opt.logDetail], [opt.funLog], [opt.onTrace], [opt.useShowLog], [opt.debug] | Hapi伺服器端之資料控制與同步器 |
 
 <!-- wpt:api:end -->
 
@@ -48,6 +48,8 @@ It gives `https://example.com/app/` for a page opened as `https://example.com/ap
 
 A `url` which is given but is not an `http:` or `https:` address, or which has a query, a fragment, a username or a password, throws when the frontend is constructed. When it is not given, `http://localhost:8080` is used.
 
+On the server, `port` and `host` decide where the service listens. Without `host` it listens on every network interface, so other computers can connect to it. Give `host: '127.0.0.1'` when only programs on the same computer use the service (for example behind a reverse proxy on that computer). A `host` which is given but is not a non-blank string throws when the server is constructed; an address which this computer does not have makes `ready` reject.
+
 ## Identity verification
 `w-serv-hapi` does not verify tokens. It only calls the functions you inject at each gate; when a function is not injected, the default is to allow or to treat the caller as having no identity (`verifyConn` not given allows every connection, `getUserIdByToken` defaults to returning an empty string). You must verify completely on your own:
 * `verifyConn`: verifies the token of the connection (the user exists in your system, is enabled, and is authorized by the deployer). It is called on every communication route (including upload and download) and on the routes of `opt.apis` whose `gate` is `'login'`, before the body of the request is read. Only a result which is strictly `true` passes. When it is not given (or its name is misspelled), every request is accepted, and one notice is printed at construction: `[w-serv-hapi] no verification is set, anyone who can connect can use this service; set opt.verifyConn to require it`. Give `verifyConn: () => true` when the service is public on purpose.
@@ -66,25 +68,37 @@ Each element of `opt.apis` is a hapi route (`method`, `path`, `handler`, `option
 | --- | --- |
 | `'public'` | anyone. It means "not verified by `w-serv-hapi`", not "needs no verification": a handler which verifies by itself also uses this value. hapi reads the body before the handler runs, up to `options.payload.maxBytes` of the route (1 MB when not set) |
 | `'login'` | requests which pass `verifyConn`, called with `apiType: 'apis'` and the same keys as on the communication routes, before the body is read (everyone when `verifyConn` is not given) |
+| `{ check: fn }` | requests which pass `fn`, a function of this route, called with `{ token, method, path, req }` before the body is read (`path` is the one declared by the route; the requested one is `req.path`). `verifyConn` is not called for this route |
 
 ```alias
 apis: [
     { method: 'GET', path: '/health', gate: 'public', handler: () => ({ status: 'ok' }) },
     { method: 'GET', path: '/version', gate: 'login', handler: () => ({ version: '1.0.0' }) },
+    {
+        method: 'POST',
+        path: '/import',
+        gate: {
+            check: ({ req }) => req.headers['x-import-key'] === keyImport ? true : { reply: { status: 403, body: { msg: 'not allowed' } } },
+        },
+        handler: (req) => importRows(req.payload),
+    },
 ],
 ```
 
-The routes are checked and registered by `w-serv-gate`. A route without `gate`, or with a setting which can not be used (for example `options` as a function, `config`, `options.ext.onPreAuth`, `options.cors.origin`; all of them are listed in the README of `w-serv-gate`, section 〈路由之宣告〉), throws when the server is constructed. Routes with a missing or wrong `gate` are all listed in one message, for any other problem only the first route is named, and `defs[<i>]` is `opt.apis[<i>]`: `route: invalid defs[0].gate: must be 'public', 'login' or { can: a non-empty string } (GET /a)`. `opt.can` and `opt.allowedOrigins`, which these messages may mention, are not options of `w-serv-hapi`: only the two values above can be used, and cross-origin access is always set by `opt.corsOrigins`. A path which conflicts with another route is rejected when the server starts (`ready` rejects).
+The result of `check` decides the request: `true` passes; `{ reply: { status, body, headers } }` is sent as the reply, where `status` is 200 or from 400 to 599 and `body` is a plain object; any other value, a throw, a rejection, or a promise which is not settled within `checkTimeoutMs` is refused with 401. The handler is called only when the request passes. `req.payload` is not available in `check`, because the body is not read yet. The details are in the README of `w-serv-gate`, section 〈由路由自己檢查〉.
+
+The routes are checked and registered by `w-serv-gate`. A route without `gate`, or with a setting which can not be used (for example `options` as a function, `config`, `options.ext.onPreAuth`, `options.cors.origin`; all of them are listed in the README of `w-serv-gate`, section 〈路由之宣告〉), throws when the server is constructed. Routes with a missing or wrong `gate` are all listed in one message, for any other problem only the first route is named, and `defs[<i>]` is `opt.apis[<i>]`: `route: invalid defs[0].gate: must be 'public', 'login', { can: a non-empty string } or { check: a function } (GET /a)`. `opt.can` and `opt.allowedOrigins`, which these messages may mention, are not options of `w-serv-hapi`: only the three values above can be used, and cross-origin access is always set by `opt.corsOrigins`. A path which conflicts with another route is rejected when the server starts (`ready` rejects).
 
 The routes are copied when the server is constructed: plain objects and arrays are copied level by level, at most 6 levels, where the object of the route is the first one. What is deeper, and what is not a plain object (an instance of a class, `Date`, `Map` and so on), is the original object: do not change it before `ready` is finished.
 
-A handler object of `@hapi/inert`, `handler: { directory: ... }` or `handler: { file: ... }`, can be used whatever `opt.useInert` is: `useInert` only decides whether the files of `pathStaticFiles` are served to everyone. To use `h.file` in a handler function with `useInert: false`, register `@hapi/inert` on the server returned by `getServer` right after the construction; it is not registered twice.
+A handler object of `@hapi/inert`, `handler: { directory: ... }` or `handler: { file: ... }`, can be used whatever `opt.useInert` is: `useInert` only decides whether the files of `pathStaticFiles` are served to everyone. A relative path given there is resolved with the working directory at the time of the construction, and so is `pathStaticFiles`: changing the working directory afterwards does not change which files are served. To use `h.file` in a handler function with `useInert: false`, register `@hapi/inert` on the server returned by `getServer` right after the construction; it is not registered twice.
 
 A failure on these routes is answered with a fixed JSON body `{ err, code }` which never contains the text of the error:
 
 | Case | Status | `code` | `error` event |
 | --- | --- | --- | --- |
 | `gate: 'login'` and the result of `verifyConn` is not `true` (the reply has `www-authenticate: Bearer`) | 401 | `unauthorized` | none; one when `verifyConn` throws, rejects or is not finished in time |
+| `gate: { check }` and the result is neither `true` nor a valid `{ reply }` | 401 | `unauthorized` | none; one when `check` throws, rejects or is not finished in time |
 | repeated `Host` header, or a `Host` different from the host of the request target | 403 | `badHost` | none |
 | malformed `Cookie` header, invalid JSON, damaged compressed body, `options.validate` not passed | 400 | `badRequest` | none |
 | `Content-Type` not accepted | 415 | `badMediaType` | none |
@@ -838,6 +852,19 @@ let cli = new WServHapiClient({
 
 ## Breaking changes
 
+### Paths fixed at construction, `host`, `{ check }`, the error of a failed stop (after 1.1.97)
+Requires `w-serv-gate ^1.0.9`, `w-conver-hapi ^2.1.94` and `wsemi ^1.9.138`.
+
+* **Relative paths are resolved once, at construction**: `pathStaticFiles`, and the relative paths in `handler: { directory }`, `handler: { file }` and `h.file` of the routes of `opt.apis`. They used to be resolved for every request, so changing the working directory (`process.chdir`) changed which files were served. If you rely on it, give an absolute path, or construct the server after the working directory is set.
+* **More values of `pathStaticFiles` throw at construction**: a string which has only white space, which has a part of only white space between its separators, or which has a NUL character. The message starts with `invalid opt.pathStaticFiles: must`. Give the path of a folder.
+* **The `error` event of a failed stop keeps the `code` and the other properties of the original error**, and a merge which is not finished in time is reported in the same way. It used to be a new `Error` with only the message. Values in it which look like credentials are masked.
+* **The message about a wrong `gate` names the new form**: `must be 'public', 'login', { can: a non-empty string } or { check: a function }`. Change the code which compares the whole message.
+* **`maxNodes` also applies to the control requests of an upload** (the check, the merge and the query of the merge): a packet with more elements is refused as an invalid one. The list of the slices of a file counts 3 elements for each slice, so the default 5000000 is enough for about 1.6 million slices. When you give a small `maxNodes`, make sure that it covers the largest file.
+
+New, nothing to change: `opt.host` (see *Address of the service*), `opt.maxConns` and `gate: { check: fn }` (see *Routes in `opt.apis`*). The communication routes now answer 503 when `maxConns` (default 10000) requests are being handled at the same time, and the frontend tries again as usual; the routes of `opt.apis` and the static files are not counted.
+
+The rest is in 〈Breaking changes〉 of the READMEs of `w-conver-hapi` (after 2.1.93) and `w-serv-gate` (after 1.0.8). What `w-conver-hapi` changes for the server which it creates by itself (its default address) does not apply here.
+
 ### Options whose reading throws (after 1.1.96)
 * **`opt.apis` whose reading throws** (an accessor or a `Proxy` which throws) throws `invalid opt.apis: must be a readable value` at construction, the same as for a key inside a route. A value which can be read but is not an array still means no additional route.
 * **`opt.corsOrigins` whose content can not be read** throws `invalid opt.corsOrigins: must be a readable array` at construction. The text of your own error is not included.
@@ -853,7 +880,7 @@ Requires `w-serv-webdata ^1.1.108`, `w-conver-hapi ^2.1.92`, `w-serv-gate ^1.0.7
 Server:
 * **`pathUploadTemp` is not served as static files**: when `pathStaticFiles` contains it or is the same folder, the static route (`useInert: true`) answers every address inside it, and the address of the folder itself, with the same 404 as for a file which does not exist. If a page loads uploaded files from there, give them with the `download` event, or copy them to another folder of `pathStaticFiles`.
 * **A static file behind a link whose real location can not be read is answered as not existing**, for example while another program is using it. As soon as it can be read it is served as usual. Files which are not behind a link are not affected.
-* **`stop` waits for the merges of uploaded files**: its promise is fulfilled after the merges in progress have finished, within about 5 seconds in total, and one `error` event is emitted when a merge is not finished in time. The `error` event of a failed stop is an `Error` with the message of the original one: compare the message, not the object or its `code`.
+* **`stop` waits for the merges of uploaded files**: its promise is fulfilled after the merges in progress have finished, within about 5 seconds in total, and one `error` event is emitted when a merge is not finished in time. The `error` event of a failed stop is an `Error` with the message of the original one.
 * **Routes of `opt.apis` with `handler: { directory }` or `handler: { file }` can be used with `useInert: false`**: the server used to fail to start. You do not have to register `@hapi/inert` by yourself; if you do, do it right after the construction.
 * **An element of `opt.corsOrigins` which is not a string throws `invalid opt.corsOrigins[<i>]: must be a string`**, also for an empty slot of the array (it used to be ignored); the others used to throw a `TypeError` of JavaScript. An empty slot in `opt.apis` throws `route: invalid defs[<i>]: must be a plain object` (it used to throw a `TypeError` of JavaScript). Remove such elements.
 * **A `pre` or `ext` item of a route in `opt.apis` which is not a plain object** (for example an instance of a class) is handled like a plain one when its function throws or rejects: 500 `handlerError` and one `error` event. It used to be left to hapi, which did not always answer with a failure. To continue after a failure of `pre`, let its `failAction` return the value for `req.pre`.

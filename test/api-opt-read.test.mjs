@@ -444,7 +444,7 @@ describe('api-opt-read', function() {
                 return { ks, opt }
             }
             //own, 本套件自讀之鍵; 其餘交w-serv-webdata者不在此限
-            let ownS = ['port', 'corsOrigins', 'useInert', 'pathStaticFiles', 'apis', 'verifyConn', 'checkTimeoutMs', 'apiName', 'pathUploadTemp', 'tokenType', 'sizeSlice', 'sizeMsg', 'maxNodes', 'maxSizeUpload', 'delayForSlice', 'genTag', 'useShowLog', 'onTrace']
+            let ownS = ['port', 'host', 'corsOrigins', 'useInert', 'pathStaticFiles', 'apis', 'verifyConn', 'checkTimeoutMs', 'apiName', 'pathUploadTemp', 'tokenType', 'sizeSlice', 'sizeMsg', 'maxNodes', 'maxConns', 'maxSizeUpload', 'delayForSlice', 'genTag', 'useShowLog', 'onTrace']
             let ownC = ['url', 'apiName', 'useWaitToken', 'getToken', 'tokenTimeoutMs', 'tokenType', 'sizeSlice', 'timeout', 'retryMain', 'retryUpload', 'retryDownload', 'getServerMethods', 'recvData', 'getRefreshState', 'getRefreshTable', 'getBeforeUpdateTableTags', 'getAfterUpdateTableTags', 'useShowLog', 'onTrace']
             let fill = (own, o) => {
                 return { ...Object.fromEntries([...diagKeys, ...own].map((k) => [k, undefined])), ...o }
@@ -594,7 +594,7 @@ describe('api-opt-read', function() {
         })
 
         it('轉交w-conver-hapi之鍵其存取器拋錯者拒絕, 伺服端不建立資料夾; 轉交w-serv-webdata者由其拒絕, 皆不含使用端之原文', async function() {
-            for (let key of ['apiName', 'pathUploadTemp', 'tokenType', 'sizeSlice', 'sizeMsg', 'maxNodes', 'maxSizeUpload', 'delayForSlice']) {
+            for (let key of ['apiName', 'pathUploadTemp', 'tokenType', 'sizeSlice', 'sizeMsg', 'maxNodes', 'maxConns', 'maxSizeUpload', 'delayForSlice']) {
                 let r = await runServ('opt-conver', port, (base) => withGetter({ ...base }, key, thrower))
                 assert.deepEqual([key, r.err && r.err.message, r.files, r.lines], [key, `invalid opt.${key}: must be a readable value`, [], []])
             }

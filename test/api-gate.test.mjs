@@ -65,19 +65,22 @@ describe('api-gate', function() {
     describe('路由定義之檢查', function() {
 
         let a = { method: 'GET', path: '/a', handler: () => 'x' }
-        let msgGate = 'route: invalid defs[0].gate: must be \'public\', \'login\' or { can: a non-empty string } (GET /a)'
+        let mustGate = 'must be \'public\', \'login\', { can: a non-empty string } or { check: a function }'
+        let msgGate = `route: invalid defs[0].gate: ${mustGate} (GET /a)`
         let cases = [
             ['缺gate', [a], msgGate],
             ['gate為空字串', [{ ...a, gate: '' }], msgGate],
             ['gate大小寫不符', [{ ...a, gate: 'Login' }], msgGate],
             ['gate為true', [{ ...a, gate: true }], msgGate],
             ['gate為null', [{ ...a, gate: null }], msgGate],
+            ['gate之check不是函數', [{ ...a, gate: { check: 'x' } }], msgGate],
+            ['gate之check有多餘之鍵', [{ ...a, gate: { check: () => true, can: 'x' } }], msgGate],
             ['gate為{ can }(本套件不提供opt.can)', [{ ...a, gate: { can: 'x' } }], 'route: invalid opt.can: must be a function when a route declares { can } (GET /a)'],
             ['元素為空物件', [{}], 'route: invalid defs[0]: must have method and path'],
             ['元素為null', [null], 'route: invalid defs[0]: must be a plain object'],
             ['陣列有空位', Object.assign([], { 0: { ...a, gate: 'public' }, 2: { ...a, gate: 'public', path: '/c' } }), 'route: invalid defs[1]: must be a plain object'],
             ['陣列只有空位', new Array(2), 'route: invalid defs[0]: must be a plain object'],
-            ['多條皆缺gate, 方法為陣列: 一次列出全部', [a, { ...a, method: ['GET', 'POST'], path: '/b' }], 'route: invalid defs[0].gate, defs[1].gate: must be \'public\', \'login\' or { can: a non-empty string } (GET /a, GET,POST /b)'],
+            ['多條皆缺gate, 方法為陣列: 一次列出全部', [a, { ...a, method: ['GET', 'POST'], path: '/b' }], `route: invalid defs[0].gate, defs[1].gate: ${mustGate} (GET /a, GET,POST /b)`],
             ['options為函數', [{ ...a, gate: 'login', options: () => ({}) }], 'route: invalid defs[0].options: must be a plain object (GET /a)'],
             ['options.ext.onPreAuth', [{ ...a, gate: 'login', options: { ext: { onPreAuth: { method: () => 'x' } } } }], 'route: invalid defs[0].options.ext.onPreAuth: must not be given (GET /a)'],
             ['options.cors.origin', [{ ...a, gate: 'login', options: { cors: { origin: ['http://a.example'] } } }], 'route: invalid defs[0].options.cors: must be an object without origin, use opt.allowedOrigins (GET /a)'],
@@ -343,6 +346,115 @@ describe('api-gate', function() {
                 let d = await httpReq(port, { path: '/a', headers: { cookie: 'a' } })
                 assert.deepEqual([d.status, d.body, n], [400, R.badRequest, 3])
             })
+        })
+
+    })
+
+    describe('{ check }: 以路由自己之函數驗證', function() {
+
+        //規格: opt.apis「{ check: 函數 }代表該路由以此函數取代verifyConn，函數收物件{ token, method, path, req }…回傳嚴格等於true才放行，回傳{ reply: { status, body, headers } }者於讀取本體之前以其內容回覆(status為200或400至599，預設401)，其餘回傳值、拋錯、reject與逾時皆回覆401」;
+        //「屬伺服器端之問題(5xx、verifyConn或gate之check函數拋錯或逾時)另發一則error事件」
+        it('各種結果: 皆於讀取本體之前即回覆; 只有true執行處理函數; 只有拋錯、reject、逾時各發一則為Error之error事件; verifyConn不被呼叫', async function() {
+            let e = new Error('check boom')
+            let body = '{"state":"error","msg":"no permission"}'
+            //各項為[名稱, 函數, 狀態碼, 本文, 事件文字(null為0則)]
+            let modes = [
+                ['false', () => false, 401, R.unauthorized, null],
+                ['undefined', () => undefined, 401, R.unauthorized, null],
+                ['1', () => 1, 401, R.unauthorized, null],
+                ['字串true', () => 'true', 401, R.unauthorized, null],
+                ['async function*', async function*() {
+                    yield true
+                }, 401, R.unauthorized, null],
+                ['reply', () => ({ reply: { status: 200, body: { state: 'error', msg: 'no permission' } } }), 200, body, null],
+                ['resolve reply', async () => ({ reply: { status: 403, body: { state: 'error', msg: 'no permission' } } }), 403, body, null],
+                ['reply之狀態碼不合', () => ({ reply: { status: 302, body: {} } }), 401, R.unauthorized, null],
+                ['拋錯', () => {
+                    throw e
+                }, 401, R.unauthorized, 'check boom'],
+                ['reject', async () => {
+                    throw e
+                }, 401, R.unauthorized, 'check boom'],
+                ['永不完成', () => new Promise(() => {}), 401, R.unauthorized, 'timeout[150ms]'],
+            ]
+            let cur = null
+            let nHandler = 0
+            let nVerify = 0
+            let un = captureUnhandled()
+            let rs = []
+            try {
+                let apis = [{
+                    method: 'POST',
+                    path: '/a',
+                    gate: { check: () => cur() },
+                    handler: (req) => {
+                        nHandler += 1
+                        return `done:${req.payload}`
+                    }
+                }]
+                let verifyConn = () => {
+                    nVerify += 1
+                    return true
+                }
+                await runServ('gate-check-modes', port, { apis, checkTimeoutMs: 150, verifyConn }, async ({ events }) => {
+                    for (let [name, fun] of modes) {
+                        cur = fun
+                        events.length = 0
+                        let one = []
+                        for (let decl of ['Content-Length: 50000000', 'Transfer-Encoding: chunked']) { //宣告本體而未送出
+                            let r = await rawReq(port, `POST /a HTTP/1.1\r\nHost: a\r\nContent-Type: text/plain\r\n${decl}\r\n\r\n`, { timeout: 5000, waitClose: true })
+                            one.push([r.why, r.status, r.body, r.ms < 2000])
+                        }
+                        rs.push([name, one, events.map((err) => [err instanceof Error, text(err)])])
+                    }
+                    cur = () => true
+                    events.length = 0
+                    let r = await httpReq(port, { method: 'POST', path: '/a', headers: { 'content-type': 'text/plain' }, body: 'x' })
+                    rs.push(['true', r.status, r.body, nHandler, nVerify, events.length])
+                })
+            }
+            finally {
+                un.stop()
+            }
+            assert.deepEqual(rs, [
+                ...modes.map(([name, , status, text, msg]) => {
+                    let one = ['closed', status, text, true]
+                    return [name, [one, one], msg === null ? [] : [[true, msg], [true, msg]]]
+                }),
+                ['true', 200, 'done:x', 1, 0, 0],
+            ])
+            assert.deepEqual(un.list, [])
+        })
+
+        it('函數收到token、method、path與req; 未給verifyConn或其恆拒時結果皆只由check決定; 其他路由之宣告不受影響', async function() {
+            let got = []
+            let check = (v) => {
+                got.push([Object.keys(v).sort(), v.token, v.method, v.path, v.req.query.k])
+                return v.token === 't1'
+            }
+            let apis = [
+                { method: 'GET', path: '/c/{id}', gate: { check }, handler: () => 'c' },
+                { method: 'GET', path: '/l', gate: 'login', handler: () => 'l' },
+                { method: 'GET', path: '/p', gate: 'public', handler: () => 'p' },
+            ]
+            let rs = []
+            for (let verifyConn of [undefined, () => false]) {
+                let r = await runServ('gate-check-args', port, { apis, verifyConn }, async () => {
+                    let vs = []
+                    for (let [path, headers] of [['/c/1?k=a', { authorization: 'Bearer t1' }], ['/c/1?k=b', {}], ['/l', {}], ['/p', {}]]) {
+                        let v = await httpReq(port, { path, headers })
+                        vs.push(v.status)
+                    }
+                    return vs
+                })
+                rs.push(r.out)
+            }
+            assert.deepEqual(rs, [[200, 401, 200, 200], [200, 401, 401, 200]])
+            let one = [
+                [['method', 'path', 'req', 'token'], 't1', 'GET', '/c/{id}', 'a'], //path為路由所宣告者, 實際之路徑由req.path取得
+                [['method', 'path', 'req', 'token'], '', 'GET', '/c/{id}', 'b'],
+            ]
+            assert.deepEqual(got, [...one, ...one])
         })
 
     })

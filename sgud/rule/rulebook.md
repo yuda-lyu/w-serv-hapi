@@ -13,7 +13,7 @@
 | `rulebook.md`(本檔) | 總說明、分冊索引、已知限制(L 編號)、破壞性變更紀錄 | 〈已知限制〉、〈破壞性變更紀錄〉 |
 | `rulebook_boot.md` | 選項之擁有與讀取、設定錯誤、建構期 error、資源釋放、port、曝露選項、前端回傳物件、停止 | R1～R6、R9、R10、R12、R17〔2026-12-30 續拆:本檔現留 R1～R3、R5、R6、R9、R10、R17;其餘見下列各列〕 |
 | `rulebook_stop.md` | 失敗與停止時之資源釋放、停止之範圍與順序 | R4、R12 |
-| `rulebook_auth.md` | 身分關卡之擁有、`opt.apis`、未命中路由之本體、各層檢查、提示、權限表、D1～D6、服務照常、靜態路由不提供上傳暫存夾 | R13、R18～R25 |
+| `rulebook_auth.md` | 身分關卡之擁有、`opt.apis`、未命中路由之本體、各層檢查、提示、權限表、D1～D6、服務照常、靜態路由不提供上傳暫存夾、相對路徑於建構當下定案 | R13、R18～R26 |
 | `rulebook_diag.md` | 自發 error、診斷選項、遮罩、console 出口 | R11、R14～R16 |
 | `rulebook_test.md` | 測試 port 與檔案配置、測試總表、變異驗證紀錄 | R7、R8、〈測試總表〉、〈變異驗證紀錄〉〔2026-12-30 續拆:本檔現留 R7、R8、〈測試總表〉;其餘見下列各列〕 |
 | `rulebook_mutation.md` | 各輪變異驗證之範圍、結果與等價項 | 〈變異驗證紀錄〉 |
@@ -35,9 +35,18 @@
 - **L16(已解除,2026-12-28)**:`verifyConn` 回傳非 Promise 之 thenable 時,原兩處結果不同(通訊路由一律拒絕,`apis` 之 `'login'` 等其結果);w-conver-hapi 2.1.88 起通訊路由亦等其結果,兩處相同.
 - **L17(設計事實,2026-12-30 改寫)**:檢查函數之時限只對回傳 Promise 者有效,同步執行中之函數無法中斷.前端 `getToken` 之時限為 `tokenTimeoutMs`,由本套件讀取後交 w-serv-webdata(數據與輪詢)與 w-conver-hapi(`authorization` 標頭),兩處之呼叫皆受限;唯一沒有時限者為 `useWaitToken: true` 之等待期(該次之 Promise 不結束即不再呼叫,不建立資料同步亦無錯誤),此為「不設等待上限」之一部分,可用 clearBroadcast 或 clearSync 取消.JSDoc 與 README 已載.
 - **L18(已解除,2026-12-30)**:`getToken` 回傳可等待而非 Promise 之物件(thenable)時,原本套件之等待期等其結果而 w-serv-webdata 不等候、視為沒有 token;w-serv-webdata 1.1.109 起亦等其結果,標頭、數據與輪詢三處相同(`api-client-token` 之〈可回傳之型別〉守住).
-- **L19(設計事實,2026-12-30)**:停止失敗之 error 事件為 `Error`,其訊息同原錯誤,而原錯誤之類別、`code` 與自訂屬性不保留(w-conver-hapi 只以文字告知,回饋 #12).給 `funLog` 者另收到 w-conver-hapi 自己之診斷一則.
+- **L19(已解除,2027-01-02)**:停止失敗之 error 事件原只有訊息文字;w-conver-hapi 2.1.93 起於該事件附原錯誤,現保留其 `code` 與自訂屬性(值中之憑證樣式已遮罩;R4).給 `funLog` 者另收到 w-conver-hapi 自己之診斷一則.
 
 ## 破壞性變更紀錄
+
+**晚於 1.1.97(相對路徑於建構當下定案、`host`、`{ check }`、停止失敗之錯誤;R4、R9、R18、R19、R25、R26;不留舊版相容)**
+
+- 依賴:w-serv-gate 晚於 1.0.8、w-conver-hapi 晚於 2.1.93、wsemi `^1.9.138`.
+- `pathStaticFiles` 與 `apis` 內 `directory`、`file`、`h.file` 之相對路徑由每次請求才解析改為於建構當下定案;`pathStaticFiles` 為純空白、某一段為純空白或含 NUL 者改為拋錯.
+- 停止失敗之 error 事件保留原錯誤之 `code` 與自訂屬性;合併逾時限者亦同此形狀.
+- `gate` 有誤之訊息增列 `{ check: a function }`.
+- 新選項 `host`(未給照舊聽全部介面)、`gate: { check: fn }`.
+- 下層帶入者:`maxNodes` 亦作用於上傳之控制類請求;通訊路由同時處理中之請求達 `maxConns`(預設 10000)者回 503,前端照常重試.
 
 **晚於 1.1.96(選項讀取拋錯;R9、R17)**
 

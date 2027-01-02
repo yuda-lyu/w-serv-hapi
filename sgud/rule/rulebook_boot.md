@@ -10,13 +10,13 @@
 
 **why**:2026-10-13 之事故——本套件對只轉傳之 `useDbOrm` 另訂預設 true,w-serv-webdata 1.1.7 改預設為 false 並新增必填 `authorizeExec` 後即分歧,所有使用端無法啟動;又因轉傳以物件逐項列舉,下游新增之 `authorizeExec` 被靜默丟棄.
 
-**盤點**:`rg -n "\brd(\.strict|\.int|\.rest)?\(" src`(伺服端 14 處、前端 11 處),逐一歸類;`rg -n "^let KEYS" src`(各端之 `KEYS` 為本套件讀取者,`KEYS_CONVER` 為其中原樣轉交 w-conver-hapi 者).
+**盤點**:`rg -n "\brd(\.strict|\.strictPath|\.int|\.rest)?\(" src`(伺服端 16 處、前端 11 處),逐一歸類;`rg -n "^let KEYS" src`(各端之 `KEYS` 為本套件讀取者,`KEYS_CONVER` 為其中原樣轉交 w-conver-hapi 者).
 
 | 選項 | 歸類 | 判準 |
 |---|---|---|
-| port、corsOrigins、useInert、pathStaticFiles、apis、checkTimeoutMs、useShowLog、logDetail、funLog、debug | 本套件自用 | 已套:本地預設與檢核;給了而無效之處置見 R17 之表 |
+| port、host、corsOrigins、useInert、pathStaticFiles、apis、checkTimeoutMs、useShowLog、logDetail、funLog、debug | 本套件自用 | 已套:本地預設與檢核;給了而無效之處置見 R17 之表 |
 | fpTableTags | 轉傳 w-serv-webdata | 已套:在 `rd.rest` 之內整包轉交;舊名 `fnTableTags` 已移除,給了即拋 `invalid opt.fnTableTags: removed, use opt.fpTableTags`(讀取器之 `removed`) |
-| apiName、pathUploadTemp、tokenType、sizeSlice、sizeMsg、maxNodes、maxSizeUpload、delayForSlice(`KEYS_CONVER`) | 轉傳 w-conver-hapi | 已套:以 `rd.strict(k, undefined, () => true, …)` 各讀一次後原樣轉交,不檢查內容;只有讀取拋錯者拒絕(不可當成未給,否則 `maxSizeUpload` 會變成不限).`pathUploadTemp`、`maxSizeUpload` 給了而無效者由 w-conver-hapi 發一則 error 事件並拒絕上傳 |
+| apiName、pathUploadTemp、tokenType、sizeSlice、sizeMsg、maxNodes、maxConns、maxSizeUpload、delayForSlice(`KEYS_CONVER`) | 轉傳 w-conver-hapi | 已套:以 `rd.strict(k, undefined, () => true, …)` 各讀一次後原樣轉交,不檢查內容;只有讀取拋錯者拒絕(不可當成未給,否則 `maxSizeUpload` 會變成不限).`pathUploadTemp`、`maxSizeUpload` 給了而無效者由 w-conver-hapi 發一則 error 事件並拒絕上傳 |
 | verifyConn、genTag、onTrace | 本套件讀取後交下游 | 例外:`verifyConn` 為存取控制(R9),且同一函數須交給通訊路由與 `apis` 兩處(R18);`genTag`、`onTrace` 給錯者須由本套件取預設並提示(R17).`genTag` 回傳值不合者仍由 w-serv-webdata 處置 |
 | w-serv-webdata 之其餘選項(含日後新增者) | 轉傳 w-serv-webdata | 已套:`rd.rest([...KEYS, 'debug'])` 整包轉交,另以已定之值補上 `debug`、`logDetail`、`funLog`、`genTag`、`onTrace`、`checkTimeoutMs`;預設與檢核由下游單一擁有(`sysFuncsPublic` 見 R13、`maxClients`) |
 | corsOrigins → w-conver-hapi | 不轉傳 | 刻意:w-conver-hapi 只於自建伺服器時使用,serverHapi 模式下為死傳 |
@@ -48,7 +48,7 @@
 | apis 之元素缺 `gate`、`gate` 為其他值,或用到不可用之設定 | 同步拋(w-serv-gate 之原訊息,`defs[<i>]` 即 `opt.apis[<i>]`),檢查早於 w-conver-hapi 之建構,無殘留 | 已套(R18) |
 | 埠被占用 | error 事件 + ready reject | 已套 |
 | port 非法 | 取預設 8080(R5) | 已套 |
-| corsOrigins、useInert、pathStaticFiles、verifyConn 有給而無效(R9);`opt` 不是一般物件;轉交 w-conver-hapi 之鍵讀取拋錯(R17) | 同步拋 `invalid opt.<名>: must be …`、`invalid opt: must be a readable object`;檢核早於 Hapi 與 w-conver-hapi 之建構,拋錯時無殘留 | 已套 |
+| host、corsOrigins、useInert、pathStaticFiles、verifyConn 有給而無效(R9);`opt` 不是一般物件;轉交 w-conver-hapi 之鍵讀取拋錯(R17) | 同步拋 `invalid opt.<名>: must be …`、`invalid opt: must be a readable object`;檢核早於 Hapi 與 w-conver-hapi 之建構,拋錯時無殘留 | 已套 |
 | corsOrigins 為 hapi 不接受之陣列(`[123]`、`[null]`、`['*', x]`) | 同步拋(hapi 原訊息),無殘留 | 已套 |
 | pathUploadTemp、maxSizeUpload 有給而無效(轉傳,R1) | w-conver-hapi 建構期 error 事件(經 R3 於 ready 前送達),切片上傳一律拒絕 | 已繼承 |
 
@@ -84,18 +84,19 @@
 
 ## R9 曝露與存取控制之自用選項有給而無效時建構即同步拋錯,不得退回預設
 
-**規則**:決定「哪些檔案不經授權即公開」(useInert、pathStaticFiles)、「哪些來源可跨來源讀取回應」(corsOrigins)與「誰能使用」(verifyConn)之選項,未給(undefined、null)取預設;有給而無效時於建構時以 `rd.strict` 同步拋 `invalid opt.<名>: must be …`(R2 之通道),不得退回預設.檢核位於 Hapi 與 w-conver-hapi 建構之前(w-conver-hapi 建構時即建立 pathUploadTemp),拋錯時不留任何資源.corsOrigins 之值語意比照 w-conver-hapi(其帳本 R26):`false`、`''`、`[]`、`['']` 代表停用跨域(`routes.cors` 為 false,不回應 CORS 標頭);非空字串 s 視為 `[s]`(`'*'` 即允許全部);陣列之元素須為字串,含其他型別或空位者拋 `invalid opt.corsOrigins[<i>]: must be a string` 並指出第一個不合之項;內容讀取拋錯者拋 `invalid opt.corsOrigins: must be a readable array`,不含使用端之原文;剔除空字串後交 hapi,hapi 不接受者(`'*'` 與其他網域並存)由其同步拋錯(原訊息).
+**規則**:決定「哪些檔案不經授權即公開」(useInert、pathStaticFiles)、「哪些來源可跨來源讀取回應」(corsOrigins)、「哪些電腦能連到」(host)與「誰能使用」(verifyConn)之選項,未給(undefined、null)取預設;有給而無效時於建構時以 `rd.strict`、`rd.strictPath` 同步拋 `invalid opt.<名>: must be …`(R2 之通道),不得退回預設.檢核位於 Hapi 與 w-conver-hapi 建構之前(w-conver-hapi 建構時即建立 pathUploadTemp),拋錯時不留任何資源.corsOrigins 之值語意比照 w-conver-hapi(其帳本 R26):`false`、`''`、`[]`、`['']` 代表停用跨域(`routes.cors` 為 false,不回應 CORS 標頭);非空字串 s 視為 `[s]`(`'*'` 即允許全部);陣列之元素須為字串,含其他型別或空位者拋 `invalid opt.corsOrigins[<i>]: must be a string` 並指出第一個不合之項;內容讀取拋錯者拋 `invalid opt.corsOrigins: must be a readable array`,不含使用端之原文;剔除空字串後交 hapi,hapi 不接受者(`'*'` 與其他網域並存)由其同步拋錯(原訊息).
 
 **why**:原本三者有給而無效即靜默改用預設,而 useInert 與 pathStaticFiles 之預設即公開資料夾——`useInert: 'false'`(環境變數之字串)、`0` 仍公開;`pathStaticFiles: ''`、`123` 即改公開 `dist`;corsOrigins 給 `false`、`[]`、`''`、`'http://a.example'`、`'*'`、`{}` 一律被換成 `['http://localhost']`,`[null]` 因 isearr 單元素陷阱被吞成預設、`[123]` 卻由 hapi 拋錯(同類值分屬兩通道).皆無任何訊號(2026-10-13 修正前實測).對標:expressjs/cors 與 @fastify/cors 之 `origin: false` 為停用、字串為單一來源;serve-static 與 @fastify/static 之 root 無效即設定時拋;hapi 之設定以 Joi 驗證,不合法即拋.
 
 | 選項 | 未給 | 合法 | 有給而無效 |
 |---|---|---|---|
 | useInert | true | 布林 | 拋 `invalid opt.useInert: must be a boolean` |
-| pathStaticFiles | `'dist'` | 非空字串 | 拋 `invalid opt.pathStaticFiles: must be a non-empty string`(不論 useInert,同 fpTableTags 之寫法) |
+| pathStaticFiles | `'dist'` | 非空白之字串,於建構當下定為絕對路徑(R26) | 拋 `invalid opt.pathStaticFiles: must be a non-empty string`;純空白、某一段為純空白、含 NUL 者另有其文字(`rd.strictPath` 之 `nonBlank`);不論 useInert,同 fpTableTags 之寫法 |
+| host | 不交 hapi,即聽全部介面(不隨 w-conver-hapi 自建伺服器之預設 `'127.0.0.1'`:本套件之服務供其他電腦使用,改預設會使既有部署連不到) | 非空白之字串;不是本機之位址者由 hapi 於啟動時失敗(R2) | 拋 `invalid opt.host: must be a non-blank string` |
 | corsOrigins | `['http://localhost']` | `false`/`''`/`[]`/`['']` 停用;字串 → `[s]`;陣列剔除 `''` 後交 hapi | 其他型別(true、數值、物件、函數)拋 `invalid opt.corsOrigins: must be false, a string or an array`;元素不是字串(含空位)者拋 `invalid opt.corsOrigins[<i>]: must be a string`;元素或長度讀取拋錯者拋 `invalid opt.corsOrigins: must be a readable array`;`'*'` 與其他網域並存者由 hapi 拋 |
 | verifyConn | 放行,並提示一則(R21) | 函數(`isCallbackFun`,不含 `async function*`) | 拋 `invalid opt.verifyConn: must be a function` |
 
-**盤點**:`rg -n "rd\.strict\('" src/WServHapiServer.mjs`(恰 5 處:corsOrigins、useInert、pathStaticFiles、verifyConn,及只判定讀不讀得到之 apis〔R17 第 7 點〕);其行號須小於 `rg -n "new Hapi\.Server|new WConverhpServer" src/WServHapiServer.mjs` 之程式碼列.
+**盤點**:`rg -n "rd\.strict\('" src/WServHapiServer.mjs`(恰 5 處:host、corsOrigins、useInert、verifyConn,及只判定讀不讀得到之 apis〔R17 第 7 點〕)與 `rg -n "rd\.strictPath\(" src`(恰 1 處:pathStaticFiles);其行號須小於 `rg -n "new Hapi\.Server|new WConverhpServer" src/WServHapiServer.mjs` 之程式碼列.
 
 | 刻意不套 | 理由(可挑戰) |
 |---|---|
@@ -104,7 +105,7 @@
 | 包裝物件(`new Boolean(false)`、`new String('')`) | 家族共用之判定式(wsemi isbol 即 lodash isBoolean、isestr)接受之:前者為真值而仍公開,後者使資料夾成為 `'/'`.由程式碼推得,未實測;非實際用法,w-conver-hapi 同判定式,不另訂 |
 | corsOrigins 剔除空字串 | 變異驗證之等價變異:hapi 對 `['']` 本即無人相符,規格上觀察不到差別(只差預檢狀態碼 404 與 200,規格未定);保留以與 w-conver-hapi 之實作與內部狀態一致 |
 
-**測試**:`test/api-exposure.test.mjs`.
+**測試**:`test/api-exposure.test.mjs`;host 見 `test/api-listen-addr.test.mjs`.
 
 ## R10 前端:回傳物件於回傳前即存在,設定錯誤同步拋出,等待 token 無上限且可取消
 
@@ -145,7 +146,7 @@
 
 | 端 | 給了而無效即拋錯(`rd.strict`) | 給了而無效取預設並於 `debug` 時提示(`rd`、`rd.int`) |
 |---|---|---|
-| 伺服端 | `corsOrigins`、`useInert`、`pathStaticFiles`、`verifyConn`;已移除之 `fnTableTags`(`removed`) | `port`、`apis`、`checkTimeoutMs`、`genTag`、`onTrace`、`useShowLog`、`logDetail`、`funLog` |
+| 伺服端 | `host`、`corsOrigins`、`useInert`、`pathStaticFiles`、`verifyConn`;已移除之 `fnTableTags`(`removed`) | `port`、`apis`、`checkTimeoutMs`、`genTag`、`onTrace`、`useShowLog`、`logDetail`、`funLog` |
 | 前端 | `getToken`、`getServerMethods`、`recvData`;`useWaitToken: true` 而未給 `getToken`(跨鍵檢查) | `useWaitToken`、`tokenTimeoutMs`、四個選用回調、`onTrace`、`useShowLog`、`logDetail`、`funLog` |
 
 **why**:原以 `get(opt, …)` 與 `{ ...opt }` 各處分別讀取,同一鍵由本套件與下層各讀一次,存取器前後回不同值時檢查者與使用者不是同一個值;輔助除錯之鍵(`logDetail`、`funLog`、`onTrace`)與選用回調給錯即使整個服務不能啟動,不成比例.

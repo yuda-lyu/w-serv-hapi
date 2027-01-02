@@ -57,6 +57,8 @@ let alloc = [
     ['api-static-upload-temp', 1, '各情境依序共用(含子行程)'],
     ['api-serv-stop', 1, '各情境依序共用'],
     ['api-client-token', 1, '各情境依序共用'],
+    ['api-listen-addr', 1, '各情境依序共用(建構拋錯者不綁定)'],
+    ['api-path-fixed', 1, '各情境依序共用'],
 ]
 
 //segs, 依 alloc 之順序自 base 起配發, 逐號跳過保留區; 各檔所得列於 ports

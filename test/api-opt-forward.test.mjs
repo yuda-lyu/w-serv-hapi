@@ -18,6 +18,7 @@ let { portOf, reserved } = wPorts
  * 規格來源: WServHapiServer與WServHapiClient之JSDoc, 規則帳本R20(各檢查由哪一層負責)
  * - opt.checkTimeoutMs「作用於verifyConn、getUserIdByToken(含輪詢之反查)、authorizeExec三個函數，每次呼叫各別計時，逾時視為不通過」
  * - opt.maxNodes「超過者於解析之前即拒絕，前端收到'too many elements in payload'而不重試，並發出一則error事件」
+ * - opt.maxConns「已達上限者於呼叫verifyConn之前即回應503而不收本體」
  * - opt.maxSizeUpload「超過者於寫入任何檔案之前即拒絕，前端收到'file is too large'而不重試」
  * - opt.maxClients「已達上限時新前端之輪詢被拒絕，其error事件之內容含'[sys:polling] too many clients'，已在線者不受影響」
  * - opt.logDetail、opt.funLog「並交給w-serv-webdata與w-conver-hapi」
@@ -81,13 +82,44 @@ describe('api-opt-forward', function() {
 
     })
 
-    describe('maxNodes、maxSizeUpload到達w-conver-hapi', function() {
+    describe('maxNodes、maxConns、maxSizeUpload到達w-conver-hapi', function() {
 
         it('maxNodes: 恰等於上限者照常, 超過者拒絕', async function() {
             let r = await runServ('forward-nodes', port, { maxNodes: 5 }, async () => {
                 return [await callList([]), await callList([1, 2, 3])]
             })
             assert.deepEqual([r.out[0].state, r.out[1]], ['success', { rejected: 'too many elements in payload' }])
+        })
+
+        it('maxConns: 已達上限者回503而不呼叫verifyConn, 釋出後照常', async function() {
+            let n = 0
+            let gate = {}
+            gate.entered = new Promise((resolve) => {
+                gate.enter = resolve
+            })
+            gate.held = new Promise((resolve) => {
+                gate.release = resolve
+            })
+            let verifyConn = async () => { //只扣住第1次: 上限沒有到達下層者, 第2次照常完成而於斷言轉紅, 不致懸置
+                n += 1
+                if (n === 1) {
+                    gate.enter()
+                    await gate.held
+                }
+                return true
+            }
+            let send = () => httpReq(port, { method: 'POST', path: '/api/main', body: 'x' })
+            let r = await runServ('forward-conns', port, { maxConns: 1, verifyConn }, async () => {
+                let first = send()
+                await gate.entered
+                let second = await send()
+                let nFull = n
+                gate.release()
+                await first
+                let third = await send()
+                return [second.status, nFull, third.status === 503, n]
+            })
+            assert.deepEqual(r.out, [503, 1, false, 2])
         })
 
         it('maxSizeUpload: 恰等於上限者照常, 超過者拒絕', async function() {

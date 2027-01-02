@@ -20,3 +20,9 @@
 | 2026-12-30 | 處置 | w-serv-gate | #14 承接 #1、#2:w-serv-gate 晚於 1.0.5 起已提供紀錄之 `reasonCode` 與只檢查不註冊之 `gate.check`.本套件尚未改用(仍比對 `reason` 之文字,並以不註冊之伺服器先檢查一次),行為正確;改用可列為後續 | w-serv-gate README〈Breaking changes〉;`src/WServHapiServer.mjs` 之 `onGateLog`、`gateDry` |
 | 2026-12-30 | 自有套件 | w-conver-hapi | #15 自建伺服器之靜態路由判定上傳暫存夾時,呼叫 `isPathInside` 未交 `path`(與 `fs`),於沒有 `process.getBuiltinModule` 之執行環境(Node 20.16、22.3 以前)即拋錯而視為在內,全部靜態檔回 404.其帳本 R35 規則 2 已訂「一律交 `opt.path`」,該處漏套.本套件之同一判定已交 `path` 與 `fs`(R25 第 7 點).wsemi 1.9.132 宣告 `node >=24`,故只影響未依該宣告之執行環境,優先度低 | w-conver-hapi 2.1.92 `src/WConverhpServer.mjs` 之靜態路由判定;暫時拿掉 `process.getBuiltinModule` 實測:`/index.html` 由 200 變 404.**處置(2026-12-30)**:採用,與 #13 同輪 |
 | 2026-12-30 | 全域設定 | 全域 `CLAUDE.md` §8.2 | #16 可補一句:Git Bash 未設 `LANG` 時 `grep -P` 一律以離開碼 2 失敗(`supports only unibyte and UTF-8 locales`),接管線計數者得 0 而看似「沒有」;盤點改用 Grep 工具或 `grep -E` | 本機實跑:`echo a` 接 `grep -P "a"` 得離開碼 2.**處置(2026-12-30)**:採用,寫入全域技能 role-handler-for-command-windows |
+| 2027-01-02 | 自有套件 | w-serv-hapi(本套件) | #17 w-conver-hapi 新增之 `maxConns`(通訊路由同時處理中之請求數上限,預設 10000)未列入本套件轉交之選項,使用端給了亦不生效.建議加入 `KEYS_CONVER` 並補 JSDoc 與到達下層之測試;改變公開介面,待主控裁定 | `src/WServHapiServer.mjs` 之 `KEYS_CONVER`;規則帳本 R1、R20 |
+| 2027-01-02 | 處置 | w-conver-hapi、w-serv-hapi(本套件) | #18 承接 #12:w-conver-hapi 2.1.93 起於停止失敗之 error 事件附原錯誤;本套件改發該錯誤並刪去前綴比對,L19 解除 | 規則帳本 R4;`test/api-serv-stop.test.mjs` |
+| 2027-01-02 | 處置 | w-conver-hapi、w-serv-hapi(本套件) | #19 承接 #13:本套件改用 w-conver-hapi 匯出之 `genIsInUploadTemp` 並刪去自寫者 | 規則帳本 R25;`test/api-static-upload-temp.test.mjs` |
+| 2027-01-02 | 處置 | w-serv-hapi(本套件) | #20 承接 #14:已改用 w-serv-gate 之 `reasonCode` 與 `gate.check` | 規則帳本 R18;`test/api-gate.test.mjs` |
+| 2027-01-02 | 處置 | w-conver-hapi | #21 承接 #15:判定函數已由 w-conver-hapi 統一供給,本套件不再自行呼叫 `isPathInside` | 同 #19 |
+| 2027-01-02 | 處置 | w-serv-hapi(本套件) | #22 承接 #17:`maxConns` 已列入轉交(`KEYS_CONVER`),JSDoc、README 與規則帳本同步 | `test/api-opt-forward.test.mjs`、`test/api-opt-read.test.mjs` |

@@ -85,7 +85,7 @@
     
     <dt class="tag-source">Source:</dt>
     <dd class="tag-source"><ul class="dummy"><li>
-        <a href="WServHapiServer.mjs.html">WServHapiServer.mjs</a>, <a href="WServHapiServer.mjs.html#line374">line 374</a>
+        <a href="WServHapiServer.mjs.html">WServHapiServer.mjs</a>, <a href="WServHapiServer.mjs.html#line324">line 324</a>
     </li></ul></dd>
     
 
@@ -269,6 +269,46 @@
 
         <tr>
             
+                <td class="name"><code>host</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">String</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>null</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入Hapi伺服器綁定之位址字串，決定誰能連到本服務：只供本機使用者(例如前面另有反向代理)給'127.0.0.1'，只供某一網路介面者給該介面之位址。未給(undefined或null)時聽全部介面，即同網路之其他機器皆可連線；有給但無效(非字串、空字串、只含空白)時建構即同步拋錯('invalid opt.host: must be a non-blank string')，不會改聽全部介面。位址不存在或不屬於本機者於啟動時才失敗，同埠被占用：ready以該錯誤reject並發出error事件，預設null</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
                 <td class="name"><code>corsOrigins</code></td>
             
 
@@ -382,7 +422,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入當useInert=true時指定伺服器資料夾名稱。未給(undefined或null)時取預設；有給但非非空字串時不論useInert皆建構即同步拋錯('invalid opt.pathStaticFiles: must be a non-empty string')，不會改為公開預設資料夾，預設'dist'</p></td>
+            <td class="description last"><p>輸入當useInert=true時指定伺服器資料夾路徑字串，相對路徑以建構當下之工作目錄定案，其後切換工作目錄(process.chdir)不影響。未給(undefined或null)時取預設；有給但無效時不論useInert皆建構即同步拋錯，不會改為公開預設資料夾：非字串與空字串為'invalid opt.pathStaticFiles: must be a non-empty string'，整串或其中一段只含空白、含NUL字元者之訊息亦以'invalid opt.pathStaticFiles: '起首，預設'dist'</p></td>
         </tr>
 
     
@@ -422,7 +462,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入額外之Hapi路由設定陣列，由w-serv-gate檢查並註冊，各條為{ method, path, gate, handler, options }。gate為必填：'public'代表本套件不驗證，處理函數自行驗證者亦寫此值(意為「本套件不驗證」而非「不需驗證」)，其本體由hapi先讀取，上限為該路由之options.payload.maxBytes(未設者為hapi之預設1MB)；'login'代表須先通過opt.verifyConn(apiType為'apis'；未給verifyConn者放行)，不通過者於讀取本體之前即回覆401。缺gate、gate為其他值，或用到不可用之設定(例如options為函數、config、options.ext.onPreAuth、options.cors.origin，全集見w-serv-gate之README〈路由之宣告〉)時建構即同步拋錯且不留資源，訊息之defs[<i>]即opt.apis[<i>]並指名方法與路徑，沒有寫或寫錯gate者一次列出全部，其餘錯誤(含陣列有空位)只列第一條；路由定義(含options)於建構時取副本，其後改動不影響：一般物件與陣列逐層取副本，至多6層(路由物件為第1層)，更深者與非一般物件(類別實例、Date、Map等)沿用原物件，於ready完成前勿改動；讀取即拋錯者(opt.apis本身或其內之鍵)拋出'invalid opt.apis: must be a readable value'；訊息所提之opt.can與opt.allowedOrigins本套件不提供：gate只有上述兩種，跨域一律用opt.corsOrigins。路徑不得與本套件之通訊路由(以<code>/${apiName}/</code>開頭之main、ulctr、slc、dwgfn、dwgf、dw)衝突，衝突或hapi不接受之設定於啟動時才拒絕：伺服器不啟動，ready以該錯誤reject並發出error事件。失敗回覆為固定之JSON本文{ err, code }，不含例外文字：驗證不通過401、Host標頭重複或不符403、Cookie或本體格式不合400、不收之Content-Type 415、本體超限413、本體未於時限內收完408、處理函數拋錯或回傳Error、undefined者500；處理函數拋出4xx之Boom者維持其狀態碼，5xx之Boom除503外一律為500；屬伺服器端之問題(5xx、verifyConn拋錯或逾時)另發一則error事件。要自訂錯誤本文或狀態碼(含501、502、504)者，於處理函數內以h.response(…).code(n)回覆，原樣送出而不發事件。以串流收本體者(options.payload.output為'stream')，請求須帶content-length且本體不得壓縮，否則回覆411、415；options.payload.parse為false者不檢查壓縮，本體原樣交給處理函數；不支援h.abandon與h.close，請改用h.response(&lt;串流&gt;)。使用端以server.ext掛之onPreResponse對上述失敗回覆：ready之後才註冊者不被呼叫；建構後立即註冊者看到Boom，改寫為一般回應時以改寫者為準，而該次沒有error事件。使用端經getServer自行加掛之路由不經上述檢查與驗證，其行為同hapi。給了而非陣列者取預設，opt.debug為true時提示，預設[]</p></td>
+            <td class="description last"><p>輸入額外之Hapi路由設定陣列，由w-serv-gate檢查並註冊，各條為{ method, path, gate, handler, options }。gate為必填：'public'代表本套件不驗證，處理函數自行驗證者亦寫此值(意為「本套件不驗證」而非「不需驗證」)，其本體由hapi先讀取，上限為該路由之options.payload.maxBytes(未設者為hapi之預設1MB)；'login'代表須先通過opt.verifyConn(apiType為'apis'；未給verifyConn者放行)，不通過者於讀取本體之前即回覆401；{ check: 函數 }代表該路由以此函數取代verifyConn，函數收物件{ token, method, path, req }(token為請求所帶之權杖字串，沒有者為空字串)，可使用sync或async函數，每次限時opt.checkTimeoutMs，回傳嚴格等於true才放行，回傳{ reply: { status, body, headers } }者於讀取本體之前以其內容回覆(status為200或400至599，預設401)，其餘回傳值、拋錯、reject與逾時皆回覆401(規則見w-serv-gate之README〈由路由自己檢查〉)。缺gate、gate為其他值，或用到不可用之設定(例如options為函數、config、options.ext.onPreAuth、options.cors.origin，全集見w-serv-gate之README〈路由之宣告〉)時建構即同步拋錯且不留資源，訊息之defs[<i>]即opt.apis[<i>]並指名方法與路徑，沒有寫或寫錯gate者一次列出全部，其餘錯誤(含陣列有空位)只列第一條；路由定義(含options)於建構時取副本，其後改動不影響：一般物件與陣列逐層取副本，至多6層(路由物件為第1層)，更深者與非一般物件(類別實例、Date、Map等)沿用原物件，於ready完成前勿改動；讀取即拋錯者(opt.apis本身或其內之鍵)拋出'invalid opt.apis: must be a readable value'；訊息所提之opt.can與opt.allowedOrigins本套件不提供：gate只有上述三種，跨域一律用opt.corsOrigins。路徑不得與本套件之通訊路由(以<code>/${apiName}/</code>開頭之main、ulctr、slc、dwgfn、dwgf、dw)衝突，衝突或hapi不接受之設定於啟動時才拒絕：伺服器不啟動，ready以該錯誤reject並發出error事件。失敗回覆為固定之JSON本文{ err, code }，不含例外文字：驗證不通過401、Host標頭重複或不符403、Cookie或本體格式不合400、不收之Content-Type 415、本體超限413、本體未於時限內收完408、處理函數拋錯或回傳Error、undefined者500；處理函數拋出4xx之Boom者維持其狀態碼，5xx之Boom除503外一律為500；屬伺服器端之問題(5xx、verifyConn或gate之check函數拋錯或逾時)另發一則error事件。要自訂錯誤本文或狀態碼(含501、502、504)者，於處理函數內以h.response(…).code(n)回覆，原樣送出而不發事件。處理函數為directory、file而給相對路徑者，以建構當下之工作目錄定案。以串流收本體者(options.payload.output為'stream')，請求須帶content-length且本體不得壓縮，否則回覆411、415；options.payload.parse為false者不檢查壓縮，本體原樣交給處理函數；不支援h.abandon與h.close，請改用h.response(&lt;串流&gt;)。使用端以server.ext掛之onPreResponse對上述失敗回覆：ready之後才註冊者不被呼叫；建構後立即註冊者看到Boom，改寫為一般回應時以改寫者為準，而該次沒有error事件。使用端經getServer自行加掛之路由不經上述檢查與驗證，其行為同hapi。給了而非陣列者取預設，opt.debug為true時提示，預設[]</p></td>
         </tr>
 
     
@@ -662,7 +702,47 @@
                 </td>
             
 
-            <td class="description last"><p>輸入/main請求封包之元素數上限正整數，原樣轉傳w-conver-hapi，用以限制大量極小元素之封包解析時所需之記憶體。超過者於解析之前即拒絕，前端收到'too many elements in payload'而不重試，並發出一則error事件；計數規則與調整建議見w-conver-hapi，預設5000000</p></td>
+            <td class="description last"><p>輸入請求本體之元素數上限正整數，原樣轉傳w-conver-hapi，用以限制大量極小元素之本體解析時所需之記憶體。作用於/main之封包與/ulctr、/dwgfn、/dw之JSON本體，超過者於解析之前即拒絕並發出一則error事件；/main之前端收到'too many elements in payload'而不重試；計數規則與調整建議見w-conver-hapi，預設5000000</p></td>
+        </tr>
+
+    
+
+        <tr>
+            
+                <td class="name"><code>maxConns</code></td>
+            
+
+            <td class="type">
+            
+                
+<span class="param-type">Integer</span>
+
+
+
+            
+            </td>
+
+            
+                <td class="attributes">
+                
+                    &lt;optional><br>
+                
+
+                
+
+                
+                </td>
+            
+
+            
+                <td class="default">
+                
+                    <code>10000</code>
+                
+                </td>
+            
+
+            <td class="description last"><p>輸入通訊路由同時處理中之請求數上限整數，須為1至1000000，原樣轉傳w-conver-hapi。已達上限者於呼叫verifyConn之前即回應503而不收本體，前端視為暫時失敗而依各重試次數重試；每一段滿載期間只發一則error事件(server busy)。只計本套件之通訊路由(含切片上傳與下載)，不計apis之路由與靜態檔案；閒置之保持連線不計，預設10000</p></td>
         </tr>
 
     
@@ -822,7 +902,7 @@
                 </td>
             
 
-            <td class="description last"><p>輸入等候檢查函數之時限正整數，單位ms，須在1至2147483647之內，數字字串亦可。作用於verifyConn、getUserIdByToken(含輪詢之反查)、authorizeExec三個函數，每次呼叫各別計時，逾時視為不通過，其後才得到之結果捨棄；只對回傳Promise者有效，同步執行中之函數無法中斷。operOrm、kpFunExt與apis之處理函數為執行工作而非檢查，不受此限。無效時取預設，opt.debug為true時提示，預設10000</p></td>
+            <td class="description last"><p>輸入等候檢查函數之時限正整數，單位ms，須在1至2147483647之內，數字字串亦可。作用於verifyConn、getUserIdByToken(含輪詢之反查)、authorizeExec三個函數，與apis之gate所給之check函數，每次呼叫各別計時，逾時視為不通過，其後才得到之結果捨棄；只對回傳Promise者有效，同步執行中之函數無法中斷。operOrm、kpFunExt與apis之處理函數為執行工作而非檢查，不受此限。無效時取預設，opt.debug為true時提示，預設10000</p></td>
         </tr>
 
     
@@ -1634,7 +1714,7 @@
 <br class="clear">
 
 <footer>
-    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Thu Dec 31 2026 23:01:08 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
+    Documentation generated by <a href="https://github.com/jsdoc3/jsdoc">JSDoc 4.0.5</a> on Sat Jan 02 2027 23:50:38 GMT+0800 (台北標準時間) using the <a href="https://github.com/clenemt/docdash">docdash</a> theme.
 </footer>
 
 <script>prettyPrint();</script>

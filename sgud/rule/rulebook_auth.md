@@ -61,19 +61,19 @@
 
 **規則**:
 
-1. 每條路由須以 `gate` 宣告由誰驗證:`'public'` 為本套件不驗證(處理函數自行驗證者亦寫此值),`'login'` 須通過 `opt.verifyConn`(未給者放行).`{ can }` 不提供.
+1. 每條路由須以 `gate` 宣告由誰驗證:`'public'` 為本套件不驗證(處理函數自行驗證者亦寫此值),`'login'` 須通過 `opt.verifyConn`(未給者放行),`{ check: fn }` 由該路由自己之函數驗證而不經 `verifyConn`(原樣交 w-serv-gate,回傳值之語意由其擁有).`{ can }` 不提供.
 2. 定義之檢查、驗證先於讀取本體、檢查函數之時限、固定之失敗回覆(401、403、4xx、500)、錯誤之遮罩,皆由 w-serv-gate 供給;本套件**不得自寫第二套**.
 3. 採**外部模式**(`attach(server, { external: true })`):自建模式要求全部路由皆經其註冊,使用端經 `getServer()` 自加之路由會使伺服器不能啟動.
-4. 建構時先檢查:以 `route` 為空函數之 hapi 伺服器(cors 設定相同)與另一個關卡跑一次 `route(apis)`,使定義錯誤於建構時同步拋出,且早於 w-conver-hapi 建立資料夾;真正之註冊於 `start()` 內、`register(Inert)` 之後.兩次皆由 w-serv-gate 檢查且用同一份建構當下之副本(R17 第 7 點),訊息不改寫,使用端之物件不改動.
+4. 建構時先以 `gate.check(apis)` 只檢查而不註冊,使定義錯誤於建構時同步拋出,且早於 w-conver-hapi 建立資料夾;真正之註冊於 `start()` 內、`register(Inert)` 之後.兩次皆由 w-serv-gate 檢查且用同一份建構當下之副本(R17 第 7 點),訊息不改寫,使用端之物件不改動.
 5. 交給 `verifyConn` 之輸入與通訊路由相同:五個鍵 `apiType`、`authorization`、`query`、`headers`、`req` 及其次序;沒有查詢字串時 `query` 為 `''`,沒有標頭時 `authorization` 為 `''`;`apiType` 固定為 `'apis'`.
-6. w-serv-gate 之紀錄出口 `onGateLog`:`verifyConn` 拋錯、reject、逾時者發 `verifyConn error for apiType[apis]: …`(同 w-conver-hapi 之格式,來源別 `verifyConn`);5xx 與送出失敗者以其遮罩後之錯誤發 error 事件(來源別 `route`);`verifyConn` 正常回傳而不是 `true`、4xx、外部模式之警告不發事件亦不輸出.以 `kind` 加 `reason` 判定:處理函數自己拋出 401 之 Boom 時 `kind` 相同而 `reason` 為 `'thrown'`.三個 `reason` 為 w-serv-gate 之固定文字而未載於其 README,由測試守住.
+6. w-serv-gate 之紀錄出口 `onGateLog`:`verifyConn` 拋錯、reject、逾時者發 `verifyConn error for apiType[apis]: …`(同 w-conver-hapi 之格式,來源別 `verifyConn`);5xx、送出失敗、`check` 拋錯或逾時者以其遮罩後之錯誤發 error 事件(來源別 `route`);`verifyConn` 正常回傳而不是 `true`、`check` 回傳不合者、4xx、外部模式之警告不發事件亦不輸出(未登入者可任意觸發之拒收不發事件).以 w-serv-gate 公開之 `reasonCode` 判定,不比對 `reason` 之文字:處理函數自己拋出 401 之 Boom 時 `kind` 相同而 `reasonCode` 為 `'thrown'`.
 7. `apis` 內有路由以 `handler: { directory }` 或 `handler: { file }` 回應者(`isInertRoute`),不論 `useInert` 皆於註冊前載入 @hapi/inert;`useInert` 只決定是否提供 `pathStaticFiles` 之靜態路由.一律以 `register(Inert, { once: true })` 載入,使用端已自行載入者不重複載入.處理函數內用 `h.file` 者本套件看不出來,`useInert: false` 時由使用端於建構後立即自行載入.
 8. 陣列有空位者由 w-serv-gate 以其既有訊息拒絕並指出第幾項(R17 第 7 點).
 9. `options.payload.parse` 為 `false` 之路由,w-serv-gate 不檢查壓縮(415),本體原樣交給處理函數;沒有 `content-length` 者仍為 411.
 
 **why**:`apis` 原直接交 hapi,不經 `verifyConn`,驗證與失敗回覆皆由各處理函數自行為之;缺驗證之路由沒有任何訊號.
 
-**盤點**:`rg -n "createServGate\(|gate(Dry)?\.(attach|route)\(" src/WServHapiServer.mjs`(6 處:先檢查 3、正式 3);`rg -n "server\.route\(" src`(恰 1 處,靜態檔);`rg -n "server\.register\(" src`(恰 1 處,帶 `once`).
+**盤點**:`rg -n "createServGate\(|gate\.(attach|route|check)\(" src/WServHapiServer.mjs`(4 處,各 1:建立、檢查、掛上、註冊);`rg -n "reasonCode" src/WServHapiServer.mjs`(只在 `onGateLog`);`rg -n "server\.route\(" src`(恰 1 處,靜態檔);`rg -n "server\.register\(" src`(恰 1 處,帶 `once`).
 
 | 刻意不套 | 理由 |
 |---|---|
@@ -85,11 +85,11 @@
 
 ## R19 未命中任何路由而帶本體之請求,於收取本體之前回覆
 
-**規則**:`start()` 內於 `server.start()` 之前掛 `server.ext('onRequest', refuseMiss)`:帶本體(有 `transfer-encoding`,或 `content-length` 非 0)而未命中任何路由者(命中 hapi 內建之預檢路由者亦視為未命中),以與 hapi 相同之 404(路徑含無法解碼之跳脫碼者 400)立即回覆,本體未收完者由 hapi 關閉連線.不帶本體者放行,由 hapi 回覆(使用端於 `onPreResponse` 看到者仍為 Boom);請求目標不以 `/` 起首者放行,由 w-conver-hapi 與 hapi 回 400.
+**規則**:`start()` 內於 `server.start()` 之前掛 `server.ext('onRequest', genExtMiss(server, { onlyBody: true }))`(w-serv-gate 供給,本套件不自寫):帶本體(有 `transfer-encoding`,或 `content-length` 非 0)而未命中任何路由者(命中 hapi 內建之預檢路由者亦視為未命中),以與 hapi 相同之 404(路徑含無法解碼之跳脫碼者 400)立即回覆,本體未收完者由 hapi 關閉連線.不帶本體者放行,由 hapi 回覆(使用端於 `onPreResponse` 看到者仍為 Boom);請求目標不含路徑者回 400(不帶本體者由 w-conver-hapi 回 400).使用端自己為該路徑註冊之 `OPTIONS` 路由屬命中,帶本體者亦放行.
 
 **why**:hapi 對未命中者先收下並丟棄整個本體才回覆,而此類請求不經 `verifyConn`,亦不受本體大小之限制.w-conver-hapi 之同一作法只用於其自建之伺服器,w-serv-gate 之外部模式不管別人之路由,故由本套件補(R20).掛於 `start()` 內而非建構時:使用端於建構後立即註冊之 `onRequest`(如改寫網址)須先執行.
 
-**盤點**:`rg -n "server\.(route|ext)\(" src`(恰 2 處:靜態檔、`refuseMiss`).
+**盤點**:`rg -n "server\.(route|ext)\(" src`(恰 2 處:靜態檔、`genExtMiss`).
 
 **測試**:`test/api-miss-body.test.mjs`(M1～M3;狀態碼、標頭與本文以同 cors 之純 hapi 伺服器收完本體後所回者為準).
 
@@ -108,8 +108,9 @@
 | 權杖長度 | 本體內之 `__sysToken__`:w-serv-webdata;`authorization` 標頭:Node 之標頭總量上限 | 無 |
 | 權杖與憑證之遮罩 | 各層遮罩自己之輸出 | 只經 `getDiag`(R15) |
 | 錯誤出口 | 通訊路由:w-conver-hapi;`apis`:w-serv-gate;使用端自加之路由:hapi | 前兩者匯成同一個 error 事件 |
-| 未命中而帶本體者 | **本套件** | R19 |
-| 靜態路由不提供上傳暫存夾 | 自建之 `/{file*}`:**本套件**(w-conver-hapi 之同一處置只作用於其自建之伺服器);使用端於 `apis` 內以 `directory` 自行指定之夾:使用端 | R25 |
+| 未命中而帶本體者 | w-serv-gate(`genExtMiss`) | 決定掛上之時點(R19) |
+| 同時處理中之請求數 | 通訊路由:w-conver-hapi(其預設 10000);`apis` 與靜態檔:沒有 | `maxConns` 原樣轉交,不另訂預設 |
+| 靜態路由不提供上傳暫存夾 | 自建之 `/{file*}`:**本套件**(判定由 w-conver-hapi 之 `genIsInUploadTemp` 供給);使用端於 `apis` 內以 `directory` 自行指定之夾:使用端 | R25 |
 | 「有效之 token」之判定 | w-serv-webdata | 等待期以相同規則判定(R10 規則 3) |
 | 停止時收尾上傳之背景工作 | w-conver-hapi 之 `stop` | 經該 `stop` 停止(R4、R12) |
 | 每次呼叫之參數個數上限(1000) | w-serv-webdata | 無(JSDoc 與 README 轉述) |
@@ -178,21 +179,41 @@
 **規則**:
 
 1. `useInert: true` 之靜態路由(`/{file*}`)不提供 `pathUploadTemp` 本身與其內之任何項目,不論該夾在 `pathStaticFiles` 之內或經連結到達;回應(狀態碼、標頭、本體)與檔案不存在者相同.其他靜態檔不受影響.
-2. 以兩者之**實際位置**(wsemi `fsRealPath`、`isPathInside`)判定,不比路徑字串:同一項目可有不同寫法.判定之內容同 w-conver-hapi 之 R41(其只作用於自建之伺服器,亦未匯出判定函數).
+2. 以兩者之**實際位置**判定,不比路徑字串:同一項目可有不同寫法.判定函數由 w-conver-hapi 之 `genIsInUploadTemp` 供給(其 R41),本套件**不得自寫第二份**;於建構當下產生一次,使兩夾之相對路徑皆以此時之工作目錄定案(R26).
 3. 資料夾之網址(根網址或以 `/` 結尾)由 inert 改送其 `index.html`,故該夾與其 `index.html` 一併判定.
 4. 實際位置取不到者(占用等):自該項目往上至靜態夾之各層皆不是連結且位於同一磁碟區者,以路徑與檔案識別判定;途中有連結、另一磁碟區或某層狀態讀不到者無從判定,視為在內.判定過程拋錯者亦視為在內.
-5. 未給 `pathUploadTemp`(`undefined`、`null`)者以 w-conver-hapi 之預設 `./uploadTemp` 判定(預設由測試守住,該預設改變即轉紅);給了而無效者上傳停用而沒有暫存夾,恆為不在內.
+5. 未給 `pathUploadTemp`(`undefined`、`null`)者之預設由該函數決定,本套件不寫預設值;給了而無效者上傳停用而沒有暫存夾,恆為不在內.
 6. 作法為 inert 之 `directory.path` 函數,命中者回空陣列(沒有資料夾可取),由 inert 自己產生 404;使用端之 `onPreResponse` 看到者亦與檔案不存在者相同.
-7. 呼叫 `isPathInside` 一律交 `path`(用到 `byFile` 者另交 `fs`):未給者其於呼叫時以 `process.getBuiltinModule` 取得,Node 20.16、22.3 以前沒有該函數即拋錯,依第 4 點全部靜態檔都不提供.
 
 **why**:暫存夾為內部資料,不是供瀏覽之靜態檔,而靜態夾可以包含它(例如靜態夾設為專案資料夾).
 
-**盤點**:`rg -n "isInUploadTemp|genIsInUploadTemp" src/WServHapiServer.mjs`(定義 1、建立 1、使用 1);`rg -n "isPathInside\(" src`(程式碼內恰 2 處,皆交 `path`);`rg -n "directory: \{" src/WServHapiServer.mjs`(程式碼內恰 1 處,其 `path` 為 `pathStatic`).
+**盤點**:`rg -n "isInUploadTemp|genIsInUploadTemp" src/WServHapiServer.mjs`(匯入 1、建立 1、使用 1);`rg -n -e "isPathInside" -e "fsRealPath" -e "uploadTemp'" src/WServHapiServer.mjs`(程式碼內 0 處);`rg -n "directory: \{" src/WServHapiServer.mjs`(程式碼內恰 1 處,其 `path` 為 `pathStatic`).
 
 | 刻意不套 | 理由(可挑戰) |
 |---|---|
 | `apis` 內由使用端自行指定之 `directory`、`file` | 提供哪一個資料夾由使用端寫明,並以 `gate` 宣告誰能取用;不改變其行為 |
 | 使用端經 `getServer()` 自加之路由 | 不經本套件(R18) |
-| 靜態夾與暫存夾互不包含時之捷徑(w-conver-hapi 之 `bApart`) | 每次請求多取兩次實際位置,實測約 0.2 毫秒,而捷徑須於建構時多判定一次;量測有需要再加 |
 
 **測試**:`test/api-static-upload-temp.test.mjs`(各案以回應與不存在者逐項相同為準,並附其他靜態檔照常之對照).
+
+## R26 收路徑之選項:相對路徑以建構當下之工作目錄定案
+
+**規則**:本套件自己使用之路徑,相對者於建構當下定為絕對路徑,其後改變工作目錄不影響提供哪些檔案;先檢查再轉換(`path.resolve('')` 即工作目錄,先轉換即看不出沒有給值).原樣交下層者由下層於其建構當下定案,本套件不另轉換.
+
+**why**:服務執行期間其他程式可能呼叫 `process.chdir`;每次請求才解析者,公開之資料夾會隨之換成另一個.
+
+| 收路徑之處 | 定案者 | 現況 |
+|---|---|---|
+| `pathStaticFiles` | 本套件 | 已套:`rd.strictPath(…, { nonBlank: true, abs: true })` |
+| `apis` 內 `handler: { directory }`、`handler: { file }`、`h.file` 之相對路徑 | 本套件 | 已套:hapi 之 `routes.files.relativeTo` 給建構當下之工作目錄;該路由自己以 `options.files.relativeTo` 另給者從之 |
+| `pathUploadTemp` | w-conver-hapi | 由其建構時定案;靜態路由之判定函數同於建構當下產生(R25) |
+| `fpTableTags` | w-sync-webdata(經 w-serv-webdata) | 由其建構時定案 |
+
+| 刻意不套 | 理由(可挑戰) |
+|---|---|
+| 使用端於處理函數內自行讀檔之路徑 | 不經本套件 |
+| 使用端經 `getServer()` 自加之路由 | 同一個伺服器,`relativeTo` 一併作用,不另處置 |
+
+**盤點**:`rg -n -e "relativeTo" -e "strictPath" -e "path\.resolve\(" src/WServHapiServer.mjs`(`strictPath` 1 處、`relativeTo: path.resolve('.')` 1 處,無其他 `path.resolve(`);新增收路徑之選項者須列入上表.
+
+**測試**:`test/api-path-fixed.test.mjs`.
